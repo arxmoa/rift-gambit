@@ -10,13 +10,18 @@
     './assets/icon.svg',
     './styles/tokens.css',
     './styles/layout.css',
+    './styles/origin.css',
     './src/main.js',
     './src/core/rng.js',
     './src/core/run-state.js',
     './src/core/hooks.js',
+    './src/core/origin.js',
+    './src/data/chassis.js',
+    './src/data/origin-pool.js',
     './src/platform/storage.js',
     './src/platform/pwa.js',
     './src/ui/shell-view.js',
+    './src/ui/origin-view.js',
   ];
 
   self.addEventListener('install', (event) => {

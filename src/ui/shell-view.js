@@ -1,5 +1,7 @@
 import { createRng } from '../core/rng.js';
 import { PHASES } from '../core/run-state.js';
+import { getChassisById } from '../data/chassis.js';
+import { getFlawById, getQuirkById } from '../data/origin-pool.js';
 
 export function getShellElements() {
   return {
@@ -18,6 +20,8 @@ export function getShellElements() {
     hudHp: document.getElementById('hud-hp'),
     hudCredits: document.getElementById('hud-credits'),
     hudLuck: document.getElementById('hud-luck'),
+    runPilotSummary: document.getElementById('run-pilot-summary'),
+    runBadges: document.getElementById('run-badges'),
 
     alignOrder: document.getElementById('align-order'),
     alignChaos: document.getElementById('align-chaos'),
@@ -49,9 +53,11 @@ export function renderTitleScreen(els, savedRun, seedValue) {
   }
 
   if (savedRun) {
+    const ch = getChassisById(savedRun.pilot.chassisId);
+    const chLabel = ch ? `${ch.name}(${savedRun.pilot.originGrade || '-'})` : '편성 대기';
     els.btnResumeRun.hidden = false;
     els.resumeMeta.hidden = false;
-    els.resumeMeta.textContent = `저장됨 · ${savedRun.seed} · ${savedRun.phase} · S${savedRun.sector}-${savedRun.floor}`;
+    els.resumeMeta.textContent = `저장됨 · ${savedRun.seed} · ${chLabel} · ${savedRun.phase}`;
   } else {
     els.btnResumeRun.hidden = true;
     els.resumeMeta.hidden = true;
@@ -69,6 +75,13 @@ function buildStreamPreview(seed) {
     .join('\n');
 }
 
+function addChip(container, text, cls = '') {
+  const chip = document.createElement('span');
+  chip.className = `run-chip ${cls}`.trim();
+  chip.textContent = text;
+  container.appendChild(chip);
+}
+
 export function renderRunScreen(els, run) {
   els.titleScreen.hidden = true;
   els.runScreen.hidden = false;
@@ -79,6 +92,27 @@ export function renderRunScreen(els, run) {
   els.hudHp.textContent = `${run.pilot.hp}/${run.pilot.maxHp}`;
   els.hudCredits.textContent = String(run.economy.credits);
   els.hudLuck.textContent = run.pilot.luck >= 0 ? `+${run.pilot.luck}` : String(run.pilot.luck);
+
+  const chassis = getChassisById(run.pilot.chassisId);
+  els.runPilotSummary.textContent = chassis
+    ? `${chassis.name} (${run.pilot.originGrade || '-'}급) · 돌진 ${run.pilot.baseDashDamage} · 도탄 ${run.pilot.maxBounces}회 · 에너지 ${run.pilot.energyMax}AP · 타이밍 ${run.pilot.perfectWindowMs}ms · 덱 ${run.deck.length}장`
+    : '미편성 상태';
+
+  els.runBadges.innerHTML = '';
+  for (const qId of run.pilot.quirks) {
+    const q = getQuirkById(qId);
+    if (q) addChip(els.runBadges, `특성: ${q.name}`);
+  }
+  if (run.pilot.flaw) {
+    const f = getFlawById(run.pilot.flaw);
+    if (f) addChip(els.runBadges, `결함: ${f.name}`, 'is-curse');
+  }
+  for (const relicId of run.relics) {
+    addChip(els.runBadges, `유물: ${relicId}`, 'is-relic');
+  }
+  for (const curseId of run.curses) {
+    addChip(els.runBadges, `저주: ${curseId}`, 'is-curse');
+  }
 
   els.alignOrder.textContent = `질서 ${run.alignment.order}`;
   els.alignChaos.textContent = `혼돈 ${run.alignment.chaos}`;
@@ -94,11 +128,9 @@ export function renderRunScreen(els, run) {
     els.chronicleList.appendChild(li);
   }
 
-  if (run.phase === PHASES.ORIGIN_ROLL) {
-    els.btnNextOrigin.textContent = 'FSM 전이 테스트: ORIGIN_ROLL → MAP';
-  } else if (run.phase === PHASES.MAP) {
-    els.btnNextOrigin.textContent = 'FSM + 훅 테스트: MAP → EVENT (확률 판정 시뮬)';
+  if (run.phase === PHASES.MAP) {
+    els.btnNextOrigin.textContent = '확률 이벤트(?) 훅 시뮬: MAP → EVENT';
   } else {
-    els.btnNextOrigin.textContent = 'FSM 전이 테스트: EVENT → MAP 복귀';
+    els.btnNextOrigin.textContent = '맵 복귀: EVENT → MAP';
   }
 }

@@ -9,9 +9,11 @@
   - Zero-Build ESM 구조, `scripts/verify.mjs` 정적 가드 (300줄 제한 · 문법 · SW · DOM ID 검사)
   - 독립 스트림 시드 PRNG (`rng.js`), `RunState` 유한 상태 머신 (`run-state.js`), 훅 파이프라인 (`hooks.js`)
   - `localStorage` 안전 저장/복구 및 SL-01 실행 셸 UI (`tests/core.test.mjs`)
-- [ ] **SL-02: 확률성 초기 캐릭터 (`Origin Roll`)**
-  - 기체 3종(로닌 / 볼트 / 이지스) 기본 스펙
-  - 확률 특성·결함 롤 엔진, 1회 리롤, 네오우식 시작 거래 3택, 시작 빌드 확정 UI
+- [x] **SL-02: 확률성 초기 캐릭터 (`Origin Roll`)**
+  - 기체 3종(로닌 / 볼트 / 이지스) 기본 스펙·편차 범위·스타터 덱 정의 (`src/data/chassis.js`)
+  - 확률 특성 10종 · 결함 6종 · 네오우식 시작 거래 6종(3택: 확정/거래/확률도박) (`src/data/origin-pool.js`)
+  - 시드 기반 Origin Roll 엔진, 1회 리롤(새로고침 악용 방지), `Luck` 확률 보정 및 확정 전이 (`src/core/origin.js`)
+  - Origin Roll UI 화면 (`src/ui/origin-view.js`, `styles/origin.css`) 및 단위 테스트 (`tests/origin.test.mjs`)
 - [ ] **SL-03: 전술 아레나 & 키네틱 물리 MVP**
   - 턴제 에너지·적 의도 예고, 드래그 슬링샷 돌진·벽 도탄·넉백·충돌 연쇄 물리
   - HTML5 Canvas 렌더러, 히트스톱, 궤적 예측

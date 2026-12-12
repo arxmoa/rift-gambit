@@ -1,0 +1,250 @@
+.origin-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.grade-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 58px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+}
+
+.grade-S {
+  color: var(--amber);
+  border-color: rgba(251, 191, 36, 0.55);
+  background: rgba(251, 191, 36, 0.14);
+}
+
+.grade-A {
+  color: var(--cyan);
+  border-color: rgba(34, 211, 238, 0.5);
+  background: rgba(34, 211, 238, 0.12);
+}
+
+.grade-B {
+  color: #cbd5e1;
+  border-color: rgba(148, 163, 184, 0.35);
+}
+
+.chassis-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.chassis-tab {
+  appearance: none;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 9px 6px;
+  background: var(--bg-elevated);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  transition: border-color 0.15s ease, transform 0.1s ease, background-color 0.15s ease;
+}
+
+.chassis-tab:active {
+  transform: scale(0.97);
+}
+
+.chassis-tab.is-active {
+  border-color: var(--tab-accent, var(--cyan));
+  background: rgba(30, 41, 59, 0.92);
+  box-shadow: 0 0 0 1px var(--tab-accent, var(--cyan)) inset;
+}
+
+.chassis-code {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--text-muted);
+}
+
+.chassis-name {
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.chassis-desc-box {
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface-soft);
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
+.chassis-desc-box strong {
+  color: var(--text);
+}
+
+.origin-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 7px;
+  margin-top: 10px;
+}
+
+.stat-delta {
+  font-size: 10.5px;
+  font-weight: 700;
+  margin-left: 4px;
+}
+
+.delta-pos { color: var(--emerald); }
+.delta-neg { color: var(--rose); }
+
+.trait-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-top: 10px;
+}
+
+.trait-card {
+  padding: 9px 11px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  border-left: 3px solid var(--cyan);
+}
+
+.trait-card.is-rare { border-left-color: var(--amber); }
+.trait-card.is-flaw { border-left-color: var(--rose); background: rgba(251, 113, 133, 0.07); }
+
+.trait-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 2px;
+}
+
+.trait-name {
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.trait-tag {
+  font-size: 10px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.14);
+  color: var(--text-muted);
+}
+
+.trait-summary {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.reroll-bar {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 10px;
+}
+
+.pact-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pact-card {
+  width: 100%;
+  text-align: left;
+  appearance: none;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 11px 12px;
+  background: var(--bg-elevated);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.pact-card.is-selected {
+  border-color: var(--cyan);
+  background: rgba(34, 211, 238, 0.1);
+}
+
+.pact-card.kind-gambit.is-selected {
+  border-color: var(--violet);
+  background: rgba(167, 139, 250, 0.12);
+}
+
+.pact-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.pact-title {
+  font-size: 13.5px;
+  font-weight: 800;
+}
+
+.pact-chance {
+  font-size: 11px;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.16);
+  color: var(--cyan);
+}
+
+.pact-card.kind-tradeoff .pact-chance { color: var(--amber); }
+.pact-card.kind-gambit .pact-chance { color: var(--violet); }
+
+.pact-desc {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.badge-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.run-chip {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  color: #cbd5e1;
+}
+
+.run-chip.is-relic { border-color: rgba(251, 191, 36, 0.45); color: var(--amber); }
+.run-chip.is-curse { border-color: rgba(251, 113, 133, 0.5); color: var(--rose); }
+
+@media (max-width: 360px) {
+  .origin-stats {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}

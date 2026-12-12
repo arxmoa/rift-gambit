@@ -1,4 +1,5 @@
 import { HOOK_EVENTS, runHook } from './core/hooks.js';
+import { applyOriginSelection, computeGambitChance, rollOriginProfile } from './core/origin.js';
 import { createRng, generateSeed, sanitizeSeed } from './core/rng.js';
 import {
   PHASES,
@@ -6,8 +7,10 @@ import {
   createInitialRun,
   transitionPhase,
 } from './core/run-state.js';
+import { getFlawById, getQuirkById } from './data/origin-pool.js';
 import { initPwa, readSeedFromUrl } from './platform/pwa.js';
 import { clearRun, loadRun, saveRun } from './platform/storage.js';
+import { getOriginElements, renderOriginScreen } from './ui/origin-view.js';
 import {
   getShellElements,
   renderRunScreen,
@@ -15,94 +18,168 @@ import {
   showPwaNotice,
 } from './ui/shell-view.js';
 
-const els = getShellElements();
-let activeRun = loadRun();
+const shellEls = getShellElements();
+const originEls = getOriginElements();
 
-const SL01_DEMO_RELIC = {
-  id: 'lucky-prism',
-  name: '행운의 프리즘',
-  priority: 50,
-  hooks: {
-    [HOOK_EVENTS.ON_GAMBIT_ROLL](ctx) {
-      return {
-        patch: { successChance: Math.min(0.95, ctx.successChance + 0.08) },
-        log: '확률 판정 성공률 +8% 보정',
-      };
-    },
-  },
-};
+let activeRun = loadRun();
+let originSession = null;
 
 function openTitle() {
+  originEls.originScreen.hidden = true;
   const urlSeed = readSeedFromUrl();
   const initialSeed = urlSeed || (activeRun ? activeRun.seed : generateSeed());
-  renderTitleScreen(els, activeRun, initialSeed);
+  renderTitleScreen(shellEls, activeRun, initialSeed);
 }
 
-function commitRun(nextRun) {
+function buildOriginSession(run, chassisId = 'ronin') {
+  const rerollIndex = run.economy.rerolls > 0 ? 0 : 1;
+  const draft = rollOriginProfile(run.seed, chassisId, rerollIndex);
+  return {
+    chassisId,
+    rerollIndex,
+    draft,
+    selectedPactId: draft.pacts[0].id,
+  };
+}
+
+function openOriginRoll() {
+  if (!activeRun || activeRun.phase !== PHASES.ORIGIN_ROLL) return;
+  shellEls.titleScreen.hidden = true;
+  shellEls.runScreen.hidden = true;
+
+  if (!originSession || originSession.draft.seed !== activeRun.seed) {
+    originSession = buildOriginSession(activeRun);
+  }
+
+  renderOriginScreen(originEls, originSession.draft, {
+    rerollsLeft: activeRun.economy.rerolls,
+    selectedPactId: originSession.selectedPactId,
+    onSelectChassis(nextChassisId) {
+      const prevKind = originSession.draft.pacts.find((p) => p.id === originSession.selectedPactId)?.kind;
+      const nextDraft = rollOriginProfile(activeRun.seed, nextChassisId, originSession.rerollIndex);
+      const matched = nextDraft.pacts.find((p) => p.kind === prevKind) || nextDraft.pacts[0];
+      originSession = {
+        chassisId: nextChassisId,
+        rerollIndex: originSession.rerollIndex,
+        draft: nextDraft,
+        selectedPactId: matched.id,
+      };
+      openOriginRoll();
+    },
+    onSelectPact(pactId) {
+      originSession = { ...originSession, selectedPactId: pactId };
+      openOriginRoll();
+    },
+  });
+}
+
+function commitRunScreen(nextRun) {
   activeRun = nextRun;
   saveRun(activeRun);
-  renderRunScreen(els, activeRun);
+  originEls.originScreen.hidden = true;
+  renderRunScreen(shellEls, activeRun);
+}
+
+function collectPilotHookSources(run) {
+  const sources = [];
+  for (const id of run.pilot.quirks) {
+    const q = getQuirkById(id);
+    if (q) sources.push(q);
+  }
+  if (run.pilot.flaw) {
+    const f = getFlawById(run.pilot.flaw);
+    if (f) sources.push(f);
+  }
+  return sources;
 }
 
 function runPhaseDemoStep() {
   if (!activeRun) return;
 
-  if (activeRun.phase === PHASES.ORIGIN_ROLL) {
-    commitRun(transitionPhase(activeRun, PHASES.MAP, '초기 기체 구성을 마치고 섹터 1 맵에 진입했습니다.'));
-    return;
-  }
-
   if (activeRun.phase === PHASES.MAP) {
     let next = transitionPhase(activeRun, PHASES.EVENT, '미지 신호 노드(?)에 진입했습니다.');
+    const baseChance = computeGambitChance(0.6, next.pilot.luck);
     const hookRes = runHook(
       HOOK_EVENTS.ON_GAMBIT_ROLL,
-      { successChance: 0.6 },
-      [SL01_DEMO_RELIC]
+      { successChance: baseChance },
+      collectPilotHookSources(next)
     );
     const eventRng = createRng(next.seed, `event:${next.chronicle.length}`);
     const ok = eventRng.chance(hookRes.payload.successChance);
     const pct = Math.round(hookRes.payload.successChance * 100);
+    const note = hookRes.triggered.map((t) => t.log).join(', ');
 
     next = adjustAlignment(
       next,
       ok ? { order: 1 } : { rift: 1 },
       ok
-        ? `확률 판정(${pct}%) 성공! 질서 +1 (${hookRes.triggered[0]?.log || ''})`
-        : `확률 판정(${pct}%) 불행 발생! 심연 +1`
+        ? `확률 판정(${pct}%) 성공! 질서 +1${note ? ` (${note})` : ''}`
+        : `확률 판정(${pct}%) 불행 발생! 심연 +1${note ? ` (${note})` : ''}`
     );
-    commitRun(next);
+    commitRunScreen(next);
     return;
   }
 
-  commitRun(transitionPhase(activeRun, PHASES.MAP, '사건 정산을 마치고 분기 맵으로 복귀했습니다.'));
+  commitRunScreen(transitionPhase(activeRun, PHASES.MAP, '사건 정산을 마치고 분기 맵으로 복귀했습니다.'));
 }
 
-els.btnRandomSeed.addEventListener('click', () => {
-  els.seedInput.value = generateSeed();
+shellEls.btnRandomSeed.addEventListener('click', () => {
+  shellEls.seedInput.value = generateSeed();
 });
 
-els.btnNewRun.addEventListener('click', () => {
-  const seed = sanitizeSeed(els.seedInput.value) || generateSeed();
-  els.seedInput.value = seed;
-  commitRun(createInitialRun(seed));
+shellEls.btnNewRun.addEventListener('click', () => {
+  const seed = sanitizeSeed(shellEls.seedInput.value) || generateSeed();
+  shellEls.seedInput.value = seed;
+  activeRun = createInitialRun(seed);
+  saveRun(activeRun);
+  originSession = buildOriginSession(activeRun, 'ronin');
+  openOriginRoll();
 });
 
-els.btnResumeRun.addEventListener('click', () => {
+shellEls.btnResumeRun.addEventListener('click', () => {
   if (!activeRun) return;
-  renderRunScreen(els, activeRun);
+  if (activeRun.phase === PHASES.ORIGIN_ROLL) {
+    openOriginRoll();
+  } else {
+    commitRunScreen(activeRun);
+  }
 });
 
-els.btnNextOrigin.addEventListener('click', runPhaseDemoStep);
+originEls.btnReroll.addEventListener('click', () => {
+  if (!activeRun || !originSession || activeRun.economy.rerolls <= 0) return;
+  activeRun = {
+    ...activeRun,
+    economy: { ...activeRun.economy, rerolls: 0 },
+  };
+  saveRun(activeRun);
 
-els.btnBackTitle.addEventListener('click', () => {
-  renderTitleScreen(els, activeRun, activeRun ? activeRun.seed : generateSeed());
+  const nextDraft = rollOriginProfile(activeRun.seed, originSession.chassisId, 1);
+  originSession = {
+    chassisId: originSession.chassisId,
+    rerollIndex: 1,
+    draft: nextDraft,
+    selectedPactId: nextDraft.pacts[0].id,
+  };
+  openOriginRoll();
 });
 
-els.btnAbandonRun.addEventListener('click', () => {
+originEls.btnConfirm.addEventListener('click', () => {
+  if (!activeRun || !originSession) return;
+  const { run } = applyOriginSelection(activeRun, originSession.draft, originSession.selectedPactId);
+  originSession = null;
+  commitRunScreen(run);
+});
+
+originEls.btnBack.addEventListener('click', openTitle);
+shellEls.btnNextOrigin.addEventListener('click', runPhaseDemoStep);
+shellEls.btnBackTitle.addEventListener('click', openTitle);
+
+shellEls.btnAbandonRun.addEventListener('click', () => {
   clearRun();
   activeRun = null;
-  renderTitleScreen(els, null, generateSeed());
+  originSession = null;
+  openTitle();
 });
 
-initPwa((msg) => showPwaNotice(els, msg));
+initPwa((msg) => showPwaNotice(shellEls, msg));
 openTitle();

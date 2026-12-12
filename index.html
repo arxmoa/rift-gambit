@@ -11,13 +11,14 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="stylesheet" href="./styles/tokens.css">
   <link rel="stylesheet" href="./styles/layout.css">
+  <link rel="stylesheet" href="./styles/origin.css">
 </head>
 <body>
   <main id="app-shell" class="app-shell">
     <div id="pwa-banner" class="pwa-banner" hidden></div>
 
     <section id="title-screen" class="panel">
-      <div class="eyebrow">SL-01 // TACTICAL KINETIC ROGUELITE</div>
+      <div class="eyebrow">SL-02 // TACTICAL KINETIC ROGUELITE</div>
       <h1 class="title-heading">RIFT<br><span>GAMBIT</span></h1>
       <p class="subtitle">턴제 덱빌딩 전술 × 물리 슬링샷 × 확률성 분기 크로니클</p>
 
@@ -34,8 +35,37 @@
       </div>
     </section>
 
+    <section id="origin-screen" class="panel" hidden>
+      <div class="origin-header">
+        <div>
+          <div class="eyebrow">ORIGIN ROLL // 기체 편성</div>
+          <div id="origin-seed" class="resume-meta mono" style="text-align: left;">-</div>
+        </div>
+        <span id="origin-grade" class="grade-badge">A급</span>
+      </div>
+
+      <div id="chassis-tabs" class="chassis-tabs"></div>
+      <div id="origin-chassis-desc" class="chassis-desc-box"></div>
+      <div id="origin-stats" class="origin-stats"></div>
+
+      <h2 class="section-title">확률 생성 특성 &amp; 결함</h2>
+      <div id="origin-traits" class="trait-list"></div>
+
+      <div class="reroll-bar">
+        <button id="btn-reroll-origin" class="btn btn-compact" type="button">재추첨 (1/1)</button>
+      </div>
+
+      <h2 class="section-title">네오우식 시작 거래 (3택 1)</h2>
+      <div id="pact-list" class="pact-list"></div>
+
+      <div class="stack-actions" style="margin-top: 14px;">
+        <button id="btn-confirm-origin" class="btn btn-primary" type="button">출격 확정 → 섹터 1 진입</button>
+        <button id="btn-origin-back" class="btn" type="button">타이틀로 돌아가기</button>
+      </div>
+    </section>
+
     <section id="run-screen" class="panel" hidden>
-      <div class="eyebrow">ACTIVE RUN STATE // SCHEMA V1</div>
+      <div class="eyebrow">ACTIVE RUN STATE // SECTOR OVERVIEW</div>
 
       <div class="hud-grid">
         <div class="stat-card">
@@ -64,6 +94,10 @@
         </div>
       </div>
 
+      <h2 class="section-title">편성 기체 &amp; 보유 효과</h2>
+      <div id="run-pilot-summary" class="chassis-desc-box"></div>
+      <div id="run-badges" class="badge-strip"></div>
+
       <h2 class="section-title">성향 3축 (Chronicle Axis)</h2>
       <div class="align-grid">
         <div id="align-order" class="pill pill-order">질서 0</div>
@@ -78,7 +112,7 @@
       <ul id="chronicle-list" class="chronicle-list"></ul>
 
       <div class="stack-actions" style="margin-top: 14px;">
-        <button id="btn-next-origin" class="btn btn-primary" type="button">다음 슬라이스 전이 테스트 (ORIGIN → MAP)</button>
+        <button id="btn-next-origin" class="btn btn-primary" type="button">다음 슬라이스 전이 테스트</button>
       </div>
       <div class="action-row">
         <button id="btn-back-title" class="btn" type="button">타이틀로</button>
