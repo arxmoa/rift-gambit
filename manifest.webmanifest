@@ -1,0 +1,21 @@
+{
+  "id": "./",
+  "name": "RIFT GAMBIT",
+  "short_name": "RIFT GAMBIT",
+  "description": "턴제 덱빌딩 전술 × 키네틱 슬링샷 확률 로그라이트",
+  "lang": "ko",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#070a12",
+  "theme_color": "#070a12",
+  "icons": [
+    {
+      "src": "./assets/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

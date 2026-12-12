@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#070a12">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>RIFT GAMBIT</title>
+  <link rel="icon" type="image/svg+xml" href="./assets/icon.svg">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="stylesheet" href="./styles/tokens.css">
+  <link rel="stylesheet" href="./styles/layout.css">
+</head>
+<body>
+  <main id="app-shell" class="app-shell">
+    <div id="pwa-banner" class="pwa-banner" hidden></div>
+
+    <section id="title-screen" class="panel">
+      <div class="eyebrow">SL-01 // TACTICAL KINETIC ROGUELITE</div>
+      <h1 class="title-heading">RIFT<br><span>GAMBIT</span></h1>
+      <p class="subtitle">턴제 덱빌딩 전술 × 물리 슬링샷 × 확률성 분기 크로니클</p>
+
+      <label class="field-label" for="seed-input">RUN SEED (DETERMINISTIC)</label>
+      <div class="seed-row">
+        <input id="seed-input" class="seed-input" type="text" maxlength="16" placeholder="RG-7K4A-9M2X" autocomplete="off">
+        <button id="btn-random-seed" class="btn btn-compact" type="button">랜덤 시드</button>
+      </div>
+
+      <div class="stack-actions">
+        <button id="btn-new-run" class="btn btn-primary" type="button">새 런 시작</button>
+        <button id="btn-resume-run" class="btn" type="button" hidden>진행 중인 런 이어하기</button>
+        <div id="resume-meta" class="resume-meta" hidden></div>
+      </div>
+    </section>
+
+    <section id="run-screen" class="panel" hidden>
+      <div class="eyebrow">ACTIVE RUN STATE // SCHEMA V1</div>
+
+      <div class="hud-grid">
+        <div class="stat-card">
+          <span class="stat-k">SEED</span>
+          <strong id="hud-seed" class="stat-v mono">-</strong>
+        </div>
+        <div class="stat-card">
+          <span class="stat-k">PHASE</span>
+          <strong id="hud-phase" class="stat-v">-</strong>
+        </div>
+        <div class="stat-card">
+          <span class="stat-k">SECTOR</span>
+          <strong id="hud-sector" class="stat-v">1-0</strong>
+        </div>
+        <div class="stat-card">
+          <span class="stat-k">HP</span>
+          <strong id="hud-hp" class="stat-v">60/60</strong>
+        </div>
+        <div class="stat-card">
+          <span class="stat-k">CREDITS</span>
+          <strong id="hud-credits" class="stat-v">80</strong>
+        </div>
+        <div class="stat-card">
+          <span class="stat-k">LUCK</span>
+          <strong id="hud-luck" class="stat-v">0</strong>
+        </div>
+      </div>
+
+      <h2 class="section-title">성향 3축 (Chronicle Axis)</h2>
+      <div class="align-grid">
+        <div id="align-order" class="pill pill-order">질서 0</div>
+        <div id="align-chaos" class="pill pill-chaos">혼돈 0</div>
+        <div id="align-rift" class="pill pill-rift">심연 0</div>
+      </div>
+
+      <h2 class="section-title">독립 PRNG 스트림 프리뷰</h2>
+      <div id="stream-preview" class="code-box"></div>
+
+      <h2 class="section-title">크로니클 로그</h2>
+      <ul id="chronicle-list" class="chronicle-list"></ul>
+
+      <div class="stack-actions" style="margin-top: 14px;">
+        <button id="btn-next-origin" class="btn btn-primary" type="button">다음 슬라이스 전이 테스트 (ORIGIN → MAP)</button>
+      </div>
+      <div class="action-row">
+        <button id="btn-back-title" class="btn" type="button">타이틀로</button>
+        <button id="btn-abandon-run" class="btn btn-danger" type="button">런 초기화</button>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
