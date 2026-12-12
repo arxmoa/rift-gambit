@@ -3,21 +3,21 @@ import { getCardById } from '../data/cards.js';
 import { getChassisById } from '../data/chassis.js';
 import { SECTOR1_ENCOUNTERS, getEnemyArchetype } from '../data/enemies.js';
 import { getFlawById, getQuirkById } from '../data/origin-pool.js';
-import {
-  applyStrikePerfectBonus,
-  fireAimShotCard,
-  grantVoltPerfectEnergy,
-  playInstantCard,
-} from './card-actions.js';
+import { applyStrikePerfectBonus, fireAimShotCard, playInstantCard } from './card-actions.js';
 import {
   TURN_DRAW_COUNT,
   createDeckState,
-  discardHand,
   drawCards,
   findCardInHand,
   pickFirstActionCardUid,
   removeCardFromHand,
 } from './deck.js';
+import {
+  createTurnFlags,
+  finishEnemyTurn,
+  getIncomingAttackTotal,
+  planEnemyIntents,
+} from './enemy-turn.js';
 import { addPopup, addRing, createFxState, logBattle, tickFx } from './fx.js';
 import { ARENA, PHYSICS, clamp, getBarrelSpec, stepKineticPhysics } from './physics.js';
 import { PHYSICS_HOOKS, applyBattleOutcomeToRun, finalizeActiveAction } from './resolver.js';
@@ -28,7 +28,7 @@ import {
   tickTimingPrompt,
 } from './timing.js';
 
-export { applyBattleOutcomeToRun, playInstantCard };
+export { applyBattleOutcomeToRun, finishEnemyTurn, planEnemyIntents, playInstantCard };
 
 export const BATTLE_PHASES = Object.freeze({
   PLAYER_TURN: 'PLAYER_TURN',
@@ -38,10 +38,6 @@ export const BATTLE_PHASES = Object.freeze({
   VICTORY: 'VICTORY',
   DEFEAT: 'DEFEAT',
 });
-
-function createTurnFlags() {
-  return { voltPassiveUsed: false, nextDashBonus: 0, collisionShieldBonus: 0, collisionDamageBonus: 0 };
-}
 
 function collectHookSources(run) {
   const out = [];
@@ -56,40 +52,21 @@ function collectHookSources(run) {
   return out;
 }
 
-export function planEnemyIntents(state) {
-  const p = state.player;
-  for (const e of state.enemies) {
-    if (e.hp <= 0) continue;
-    const arch = getEnemyArchetype(e.archetype);
-    const kind = arch.intentCycle[(state.turn - 1 + e.cycleOffset) % arch.intentCycle.length];
-    const ang = Math.atan2(p.y - e.y, p.x - e.x);
-
-    if (kind === 'guard') {
-      e.intent = { kind: 'guard', value: arch.guardGain, label: `방어 +${arch.guardGain}`, angle: ang };
-    } else if (kind === 'reposition') {
-      const dmg = Math.max(4, arch.attackDamage - 2);
-      e.intent = { kind: 'reposition', value: dmg, label: `기동 ${dmg}`, angle: ang };
-    } else {
-      const name = kind === 'snipe' ? '저격' : kind === 'slam' ? '강타' : '돌격';
-      e.intent = { kind, value: arch.attackDamage, label: `${name} ${arch.attackDamage}`, angle: ang };
-    }
-  }
-}
-
 export function createBattleState(run, options = {}) {
-  const encounterIndex = Number.isInteger(options.encounterIndex)
+  const idx = Number.isInteger(options.encounterIndex)
     ? options.encounterIndex % SECTOR1_ENCOUNTERS.length
     : run.floor % SECTOR1_ENCOUNTERS.length;
-  const encounter = SECTOR1_ENCOUNTERS[encounterIndex];
+  const encounter = SECTOR1_ENCOUNTERS[idx];
   const rng = createRng(run.seed, `battle:s${run.sector}:f${run.floor}:${encounter.id}`);
   const chassis = getChassisById(run.pilot.chassisId) || getChassisById('ronin');
-  const deck = createDeckState(run.deck && run.deck.length ? run.deck : chassis.starterDeck, rng.fork('deck'));
+  const cardIds = run.deck && run.deck.length ? run.deck : chassis.starterDeck;
+  const deck = createDeckState(cardIds, rng.fork('deck'));
   drawCards(deck, TURN_DRAW_COUNT, rng);
 
-  const enemies = encounter.enemies.map((spec, idx) => {
+  const enemies = encounter.enemies.map((spec, i) => {
     const arch = getEnemyArchetype(spec.archetype);
     return {
-      id: `e-${idx + 1}`,
+      id: `e-${i + 1}`,
       archetype: arch.id,
       name: arch.name,
       shape: arch.shape,
@@ -106,15 +83,18 @@ export function createBattleState(run, options = {}) {
       mark: 0,
       vulnerable: 0,
       hitFlash: 0,
-      cycleOffset: idx,
+      cycleOffset: i,
       intent: null,
     };
   });
 
-  const hazards = encounter.hazards.map((spec, idx) => {
-    const barrel = getBarrelSpec();
-    return { id: `h-${idx + 1}`, ...barrel, x: spec.x, y: spec.y, alive: true };
-  });
+  const hazards = encounter.hazards.map((spec, i) => ({
+    id: `h-${i + 1}`,
+    ...getBarrelSpec(),
+    x: spec.x,
+    y: spec.y,
+    alive: true,
+  }));
 
   const state = {
     encounterId: encounter.id,
@@ -265,86 +245,9 @@ export function performGuardAction(state) {
   return true;
 }
 
-export function finishEnemyTurn(state, justGuard = false) {
-  state.timing = null;
-  state.phase = BATTLE_PHASES.ENEMY_TURN;
-  const p = state.player;
-  const totalAttack = state.enemies.reduce(
-    (sum, e) => (e.hp > 0 && e.intent && e.intent.kind !== 'guard' ? sum + e.intent.value : sum),
-    0
-  );
-  let reductionPool = justGuard && totalAttack > 0 ? Math.max(2, Math.round(totalAttack * 0.25)) : 0;
-
-  if (justGuard && totalAttack > 0) {
-    state.metrics.perfectTimings += 1;
-    grantVoltPerfectEnergy(state);
-    addRing(state, p.x, p.y, 58, '#fde047', 4);
-    addPopup(state, p.x, p.y - 28, `JUST GUARD -${reductionPool}`, '#fde047', 14);
-    logBattle(state, `저스트 가드 성공! 받는 피해 ${reductionPool} 경감`);
-  }
-
-  for (const e of state.enemies) {
-    if (e.hp <= 0 || !e.intent) continue;
-    const arch = getEnemyArchetype(e.archetype);
-    const dx = p.x - e.x;
-    const dy = p.y - e.y;
-    const dist = Math.hypot(dx, dy) || 1;
-    if (e.intent.kind === 'guard') {
-      e.shield += e.intent.value;
-      addRing(state, e.x, e.y, 34, '#a78bfa', 2.5);
-    } else {
-      const step = Math.min(arch.moveRange, Math.max(0, dist - (e.radius + p.radius + 18)));
-      if (e.intent.kind !== 'snipe') {
-        e.x = clamp(e.x + (dx / dist) * step, ARENA.pad + e.radius, ARENA.width - ARENA.pad - e.radius);
-        e.y = clamp(e.y + (dy / dist) * step, ARENA.pad + e.radius, ARENA.height - ARENA.pad - e.radius);
-      }
-      let dmg = e.intent.value;
-      if (reductionPool > 0) {
-        const cut = Math.min(reductionPool, dmg);
-        dmg -= cut;
-        reductionPool -= cut;
-      }
-      if (p.shield > 0) {
-        const block = Math.min(p.shield, dmg);
-        p.shield -= block;
-        dmg -= block;
-      }
-      if (dmg > 0) {
-        p.hp = Math.max(0, p.hp - dmg);
-        p.hitFlash = 0.25;
-        state.fx.shake = Math.max(state.fx.shake, 10);
-        addPopup(state, p.x, p.y - 18, `-${dmg}`, '#fb7185', 14);
-      } else {
-        addPopup(state, p.x, p.y - 18, 'BLOCKED', '#34d399', 13);
-      }
-    }
-  }
-
-  if (p.hp <= 0) {
-    state.phase = BATTLE_PHASES.DEFEAT;
-    logBattle(state, '기체 대파. 신호 두절.');
-    return true;
-  }
-
-  state.turn += 1;
-  p.energy = p.energyMax;
-  p.shield = 0;
-  state.turnFlags = createTurnFlags();
-  discardHand(state.deck);
-  drawCards(state.deck, TURN_DRAW_COUNT, state.rng);
-  state.selectedCardUid = pickFirstActionCardUid(state.deck, p.energy);
-  state.phase = BATTLE_PHASES.PLAYER_TURN;
-  planEnemyIntents(state);
-  return true;
-}
-
 export function resolveEnemyTurn(state) {
   if (state.phase !== BATTLE_PHASES.PLAYER_TURN) return false;
-  const incoming = state.enemies.reduce(
-    (sum, e) => (e.hp > 0 && e.intent && e.intent.kind !== 'guard' ? sum + e.intent.value : sum),
-    0
-  );
-  if (state.timingAssist && incoming > 0) {
+  if (state.timingAssist && getIncomingAttackTotal(state) > 0) {
     state.phase = BATTLE_PHASES.GUARD_TIMING;
     state.timing = createTimingPrompt({
       kind: 'GUARD',
@@ -372,7 +275,6 @@ export function triggerTimingTap(state) {
 
 export function stepBattle(state, rawDt) {
   tickFx(state, rawDt);
-
   if (state.phase === BATTLE_PHASES.GUARD_TIMING && state.timing) {
     if (tickTimingPrompt(state.timing, rawDt) === 'expired') finishEnemyTurn(state, false);
     return;
@@ -385,8 +287,7 @@ export function stepBattle(state, rawDt) {
 
   let simDt = rawDt;
   if (state.timing && !state.timing.resolved) {
-    const status = tickTimingPrompt(state.timing, rawDt);
-    if (status === 'expired') state.timing = null;
+    if (tickTimingPrompt(state.timing, rawDt) === 'expired') state.timing = null;
     else simDt = rawDt * TIMING_SLOW_SCALE;
   }
 
