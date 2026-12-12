@@ -6,6 +6,7 @@ const PREFS_KEY = 'rift_gambit_prefs_v1';
 const DEFAULT_PREFS = Object.freeze({
   muted: false,
   timingAssist: true,
+  aimMode: 'pull',
 });
 
 function getStorage() {
@@ -60,6 +61,7 @@ export function loadPrefs() {
     return {
       muted: Boolean(parsed.muted),
       timingAssist: parsed.timingAssist !== false,
+      aimMode: parsed.aimMode === 'push' ? 'push' : 'pull',
     };
   } catch {
     return { ...DEFAULT_PREFS };

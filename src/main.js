@@ -1,3 +1,4 @@
+import { applyBattleOutcomeToRun, createBattleState } from './battle/engine.js';
 import { HOOK_EVENTS, runHook } from './core/hooks.js';
 import { applyOriginSelection, computeGambitChance, rollOriginProfile } from './core/origin.js';
 import { createRng, generateSeed, sanitizeSeed } from './core/rng.js';
@@ -9,7 +10,8 @@ import {
 } from './core/run-state.js';
 import { getFlawById, getQuirkById } from './data/origin-pool.js';
 import { initPwa, readSeedFromUrl } from './platform/pwa.js';
-import { clearRun, loadRun, saveRun } from './platform/storage.js';
+import { clearRun, loadPrefs, loadRun, savePrefs, saveRun } from './platform/storage.js';
+import { createBattleController, getBattleElements } from './ui/battle-view.js';
 import { getOriginElements, renderOriginScreen } from './ui/origin-view.js';
 import {
   getShellElements,
@@ -20,12 +22,41 @@ import {
 
 const shellEls = getShellElements();
 const originEls = getOriginElements();
+const battleEls = getBattleElements();
 
+let prefs = loadPrefs();
 let activeRun = loadRun();
 let originSession = null;
 
-function openTitle() {
+const battleController = createBattleController(battleEls, {
+  initialAimMode: prefs.aimMode,
+  onAimModeChange(nextMode) {
+    prefs = { ...prefs, aimMode: nextMode };
+    savePrefs(prefs);
+  },
+  onComplete(finishedBattle) {
+    if (!activeRun) {
+      openTitle();
+      return;
+    }
+    const nextRun = applyBattleOutcomeToRun(activeRun, finishedBattle);
+    if (nextRun.phase === PHASES.DEFEAT) {
+      clearRun();
+      activeRun = null;
+      openTitle();
+      return;
+    }
+    commitRunScreen(nextRun);
+  },
+});
+
+function hideAllSubScreens() {
   originEls.originScreen.hidden = true;
+  battleController.stop();
+}
+
+function openTitle() {
+  hideAllSubScreens();
   const urlSeed = readSeedFromUrl();
   const initialSeed = urlSeed || (activeRun ? activeRun.seed : generateSeed());
   renderTitleScreen(shellEls, activeRun, initialSeed);
@@ -44,6 +75,7 @@ function buildOriginSession(run, chassisId = 'ronin') {
 
 function openOriginRoll() {
   if (!activeRun || activeRun.phase !== PHASES.ORIGIN_ROLL) return;
+  battleController.stop();
   shellEls.titleScreen.hidden = true;
   shellEls.runScreen.hidden = true;
 
@@ -76,8 +108,20 @@ function openOriginRoll() {
 function commitRunScreen(nextRun) {
   activeRun = nextRun;
   saveRun(activeRun);
-  originEls.originScreen.hidden = true;
+  hideAllSubScreens();
   renderRunScreen(shellEls, activeRun);
+}
+
+function openBattle() {
+  if (!activeRun) return;
+  if (activeRun.phase === PHASES.MAP) {
+    activeRun = transitionPhase(activeRun, PHASES.BATTLE, `섹터 ${activeRun.sector}-${activeRun.floor + 1} 전술 교전 개시.`);
+    saveRun(activeRun);
+  }
+  shellEls.titleScreen.hidden = true;
+  shellEls.runScreen.hidden = true;
+  originEls.originScreen.hidden = true;
+  battleController.start(createBattleState(activeRun));
 }
 
 function collectPilotHookSources(run) {
@@ -138,19 +182,14 @@ shellEls.btnNewRun.addEventListener('click', () => {
 
 shellEls.btnResumeRun.addEventListener('click', () => {
   if (!activeRun) return;
-  if (activeRun.phase === PHASES.ORIGIN_ROLL) {
-    openOriginRoll();
-  } else {
-    commitRunScreen(activeRun);
-  }
+  if (activeRun.phase === PHASES.ORIGIN_ROLL) openOriginRoll();
+  else if (activeRun.phase === PHASES.BATTLE) openBattle();
+  else commitRunScreen(activeRun);
 });
 
 originEls.btnReroll.addEventListener('click', () => {
   if (!activeRun || !originSession || activeRun.economy.rerolls <= 0) return;
-  activeRun = {
-    ...activeRun,
-    economy: { ...activeRun.economy, rerolls: 0 },
-  };
+  activeRun = { ...activeRun, economy: { ...activeRun.economy, rerolls: 0 } };
   saveRun(activeRun);
 
   const nextDraft = rollOriginProfile(activeRun.seed, originSession.chassisId, 1);
@@ -171,6 +210,7 @@ originEls.btnConfirm.addEventListener('click', () => {
 });
 
 originEls.btnBack.addEventListener('click', openTitle);
+shellEls.btnEnterBattle.addEventListener('click', openBattle);
 shellEls.btnNextOrigin.addEventListener('click', runPhaseDemoStep);
 shellEls.btnBackTitle.addEventListener('click', openTitle);
 

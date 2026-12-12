@@ -12,13 +12,14 @@
   <link rel="stylesheet" href="./styles/tokens.css">
   <link rel="stylesheet" href="./styles/layout.css">
   <link rel="stylesheet" href="./styles/origin.css">
+  <link rel="stylesheet" href="./styles/battle.css">
 </head>
 <body>
   <main id="app-shell" class="app-shell">
     <div id="pwa-banner" class="pwa-banner" hidden></div>
 
     <section id="title-screen" class="panel">
-      <div class="eyebrow">SL-02 // TACTICAL KINETIC ROGUELITE</div>
+      <div class="eyebrow">SL-03 // TACTICAL KINETIC ROGUELITE</div>
       <h1 class="title-heading">RIFT<br><span>GAMBIT</span></h1>
       <p class="subtitle">턴제 덱빌딩 전술 × 물리 슬링샷 × 확률성 분기 크로니클</p>
 
@@ -61,6 +62,38 @@
       <div class="stack-actions" style="margin-top: 14px;">
         <button id="btn-confirm-origin" class="btn btn-primary" type="button">출격 확정 → 섹터 1 진입</button>
         <button id="btn-origin-back" class="btn" type="button">타이틀로 돌아가기</button>
+      </div>
+    </section>
+
+    <section id="battle-screen" class="panel battle-panel" hidden>
+      <div class="battle-hud-top">
+        <span id="battle-title" class="battle-title">전술 교전</span>
+        <span id="battle-turn" class="battle-turn-pill">TURN 1</span>
+      </div>
+
+      <div class="battle-status-row">
+        <div class="battle-vitals">
+          <span id="battle-hp">HP 60/60</span>
+          <span id="battle-shield" class="battle-shield-pill">방어 0</span>
+        </div>
+        <div id="battle-ap" class="ap-bar" aria-label="에너지"></div>
+      </div>
+
+      <div class="arena-wrap">
+        <canvas id="battle-canvas" aria-label="전술 아레나"></canvas>
+        <div id="battle-result-box" class="battle-result-box" hidden>
+          <div id="battle-result-title" class="battle-result-title">교전 승리!</div>
+          <div id="battle-result-meta" class="battle-result-meta"></div>
+          <button id="btn-battle-continue" class="btn btn-primary" type="button">계속하기</button>
+        </div>
+      </div>
+
+      <div id="battle-log" class="battle-log">드래그하여 슬링샷 조준 후 떼면 돌진합니다.</div>
+
+      <div class="battle-controls">
+        <button id="btn-battle-guard" class="btn" type="button">방어 (1 AP)</button>
+        <button id="btn-battle-aim-mode" class="btn" type="button">조준: 당기기</button>
+        <button id="btn-battle-end-turn" class="btn btn-primary" type="button">턴 종료</button>
       </div>
     </section>
 
@@ -112,7 +145,8 @@
       <ul id="chronicle-list" class="chronicle-list"></ul>
 
       <div class="stack-actions" style="margin-top: 14px;">
-        <button id="btn-next-origin" class="btn btn-primary" type="button">다음 슬라이스 전이 테스트</button>
+        <button id="btn-enter-battle" class="btn btn-primary" type="button">전술 아레나 출격 (BATTLE)</button>
+        <button id="btn-next-origin" class="btn" type="button">확률 이벤트(?) 훅 시뮬</button>
       </div>
       <div class="action-row">
         <button id="btn-back-title" class="btn" type="button">타이틀로</button>

@@ -11,6 +11,7 @@
     './styles/tokens.css',
     './styles/layout.css',
     './styles/origin.css',
+    './styles/battle.css',
     './src/main.js',
     './src/core/rng.js',
     './src/core/run-state.js',
@@ -18,10 +19,17 @@
     './src/core/origin.js',
     './src/data/chassis.js',
     './src/data/origin-pool.js',
+    './src/data/enemies.js',
+    './src/battle/fx.js',
+    './src/battle/physics.js',
+    './src/battle/resolver.js',
+    './src/battle/engine.js',
+    './src/battle/renderer.js',
     './src/platform/storage.js',
     './src/platform/pwa.js',
     './src/ui/shell-view.js',
     './src/ui/origin-view.js',
+    './src/ui/battle-view.js',
   ];
 
   self.addEventListener('install', (event) => {

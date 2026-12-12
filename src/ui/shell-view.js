@@ -29,6 +29,7 @@ export function getShellElements() {
 
     streamPreview: document.getElementById('stream-preview'),
     chronicleList: document.getElementById('chronicle-list'),
+    btnEnterBattle: document.getElementById('btn-enter-battle'),
     btnNextOrigin: document.getElementById('btn-next-origin'),
     btnBackTitle: document.getElementById('btn-back-title'),
     btnAbandonRun: document.getElementById('btn-abandon-run'),
@@ -52,12 +53,12 @@ export function renderTitleScreen(els, savedRun, seedValue) {
     els.seedInput.value = seedValue;
   }
 
-  if (savedRun) {
+  if (savedRun && savedRun.phase !== PHASES.DEFEAT) {
     const ch = getChassisById(savedRun.pilot.chassisId);
     const chLabel = ch ? `${ch.name}(${savedRun.pilot.originGrade || '-'})` : '편성 대기';
     els.btnResumeRun.hidden = false;
     els.resumeMeta.hidden = false;
-    els.resumeMeta.textContent = `저장됨 · ${savedRun.seed} · ${chLabel} · ${savedRun.phase}`;
+    els.resumeMeta.textContent = `저장됨 · ${savedRun.seed} · ${chLabel} · S${savedRun.sector}-${savedRun.floor} (${savedRun.phase})`;
   } else {
     els.btnResumeRun.hidden = true;
     els.resumeMeta.hidden = true;
@@ -107,12 +108,8 @@ export function renderRunScreen(els, run) {
     const f = getFlawById(run.pilot.flaw);
     if (f) addChip(els.runBadges, `결함: ${f.name}`, 'is-curse');
   }
-  for (const relicId of run.relics) {
-    addChip(els.runBadges, `유물: ${relicId}`, 'is-relic');
-  }
-  for (const curseId of run.curses) {
-    addChip(els.runBadges, `저주: ${curseId}`, 'is-curse');
-  }
+  for (const relicId of run.relics) addChip(els.runBadges, `유물: ${relicId}`, 'is-relic');
+  for (const curseId of run.curses) addChip(els.runBadges, `저주: ${curseId}`, 'is-curse');
 
   els.alignOrder.textContent = `질서 ${run.alignment.order}`;
   els.alignChaos.textContent = `혼돈 ${run.alignment.chaos}`;
@@ -128,9 +125,7 @@ export function renderRunScreen(els, run) {
     els.chronicleList.appendChild(li);
   }
 
-  if (run.phase === PHASES.MAP) {
-    els.btnNextOrigin.textContent = '확률 이벤트(?) 훅 시뮬: MAP → EVENT';
-  } else {
-    els.btnNextOrigin.textContent = '맵 복귀: EVENT → MAP';
-  }
+  els.btnEnterBattle.hidden = run.phase !== PHASES.MAP;
+  els.btnNextOrigin.textContent =
+    run.phase === PHASES.MAP ? '확률 이벤트(?) 훅 시뮬: MAP → EVENT' : '맵 복귀: EVENT → MAP';
 }
