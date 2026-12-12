@@ -6,9 +6,9 @@
 ## 진행 현황
 
 - [x] **SL-01: 기반 스캐폴딩 & 시드 코어**
-  - Zero-Build ESM 구조, `verify.mjs` 정적 가드, CI 워크플로우
+  - Zero-Build ESM 구조, `scripts/verify.mjs` 정적 가드 (300줄 제한 · 문법 · SW · DOM ID 검사)
   - 독립 스트림 시드 PRNG (`rng.js`), `RunState` 유한 상태 머신 (`run-state.js`), 훅 파이프라인 (`hooks.js`)
-  - `localStorage` 안전 저장/복구 및 SL-01 실행 셸 UI
+  - `localStorage` 안전 저장/복구 및 SL-01 실행 셸 UI (`tests/core.test.mjs`)
 - [ ] **SL-02: 확률성 초기 캐릭터 (`Origin Roll`)**
   - 기체 3종(로닌 / 볼트 / 이지스) 기본 스펙
   - 확률 특성·결함 롤 엔진, 1회 리롤, 네오우식 시작 거래 3택, 시작 빌드 확정 UI

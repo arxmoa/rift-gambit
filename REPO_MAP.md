@@ -19,4 +19,3 @@ Compact index of files, responsibilities, and coupled files for coding and audit
 | `src/ui/shell-view.js` | DOM rendering for Title and SL-01 Run State Dashboard | `index.html`, `src/main.js` |
 | `scripts/verify.mjs` | Static guard: JS syntax, 300-line budget, SW assets, DOM IDs | `index.html`, `sw.js`, `src/**` |
 | `tests/core.test.mjs` | Node built-in test suite (`node:test`) for `src/core/*` | `src/core/rng.js`, `src/core/run-state.js`, `src/core/hooks.js` |
-| `.github/workflows/ci.yml` | Push/PR validation workflow (`verify.mjs` + `node --test`) | `scripts/verify.mjs`, `tests/core.test.mjs` |
