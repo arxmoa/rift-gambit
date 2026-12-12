@@ -1,12 +1,23 @@
 import { HOOK_EVENTS, runHook } from '../core/hooks.js';
 import { PHASES, addChronicleEntry, transitionPhase } from '../core/run-state.js';
+import { getCardById } from '../data/cards.js';
+import { drawCards } from './deck.js';
 import { addParticles, addPopup, addRing, addSlash, logBattle } from './fx.js';
 import { PHYSICS } from './physics.js';
+import { createTimingPrompt } from './timing.js';
 
-export function dealDamageToEnemy(state, enemy, rawAmount, tag = '') {
+export function dealDamageToEnemy(state, enemy, rawAmount, tag = '', opts = {}) {
   if (enemy.hp <= 0) return 0;
   let dmg = Math.max(1, Math.round(rawAmount));
-  if (enemy.shield > 0) {
+  if (enemy.mark > 0) {
+    dmg += enemy.mark;
+    enemy.mark = 0;
+  }
+  if (enemy.vulnerable > 0) {
+    dmg += enemy.vulnerable;
+  }
+
+  if (!opts.ignoreShield && enemy.shield > 0) {
     const absorbed = Math.min(enemy.shield, dmg);
     enemy.shield -= absorbed;
     dmg -= absorbed;
@@ -33,36 +44,77 @@ export const PHYSICS_HOOKS = Object.freeze({
     addRing(state, x, y, 36, '#fbbf24', 2.5);
     addParticles(state, x, y, '#fbbf24', 8);
     state.fx.shake = Math.max(state.fx.shake, 4.5);
+
+    const act = state.activeAction;
+    if (act) {
+      act.lastBouncePos = { x, y };
+      if (act.bounceAoeDamage > 0) {
+        addRing(state, x, y, 160, '#22d3ee', 2.5);
+        for (const e of state.enemies) {
+          if (e.hp > 0) dealDamageToEnemy(state, e, act.bounceAoeDamage, 'ECHO');
+        }
+      }
+    }
   },
 
   onDashHitEnemy(state, enemy, dashAng) {
     const p = state.player;
-    const baseBounceBonus = state.chassisId === 'ronin' ? 0.25 : 0.15;
+    const act = state.activeAction || {};
+    const baseBounceBonus = (state.chassisId === 'ronin' ? 0.25 : 0.15) + (act.bounceBonusAdd || 0);
+    const rawBase =
+      (p.baseDashDamage + (act.damageFlat || 0) + (act.nextDashBonus || 0)) * (act.damageMult || 1) +
+      (act.shieldDamageBonus || 0);
+
     const hookRes = runHook(
       HOOK_EVENTS.ON_DASH_COMPUTE,
-      { damage: p.baseDashDamage, bounceBonus: baseBounceBonus, bounces: p.bounceCount },
+      { damage: rawBase, bounceBonus: baseBounceBonus, bounces: p.bounceCount },
       state.hookSources
     );
     const mult = 1 + p.bounceCount * hookRes.payload.bounceBonus;
-    const dmg = Math.round(hookRes.payload.damage * mult);
+    let dmg = Math.round(hookRes.payload.damage * mult);
+    if (p.bounceCount > 0 && act.bankedDamageBonus) {
+      dmg += act.bankedDamageBonus;
+    }
 
     if (p.bounceCount > 0) state.metrics.bankShots += 1;
-    dealDamageToEnemy(state, enemy, dmg, p.bounceCount > 0 ? 'BANK!' : '');
+    dealDamageToEnemy(state, enemy, dmg, p.bounceCount > 0 ? 'BANK!' : '', {
+      ignoreShield: Boolean(act.ignoreShield),
+    });
 
-    const kb = PHYSICS.playerKnockback / enemy.mass;
+    if (act.markOnHit && enemy.hp > 0) {
+      enemy.mark = Math.max(enemy.mark || 0, act.markOnHit);
+      addPopup(state, enemy.x, enemy.y - enemy.radius - 18, '표식', '#fde047', 11);
+    }
+
+    const kb = (PHYSICS.playerKnockback * (act.knockbackMult || 1)) / enemy.mass;
     enemy.vx += Math.cos(dashAng) * kb;
     enemy.vy += Math.sin(dashAng) * kb;
 
     addSlash(state, enemy.x, enemy.y, dashAng, '#22d3ee');
     state.fx.hitstop = Math.max(state.fx.hitstop, p.bounceCount > 0 ? 0.06 : 0.04);
     state.fx.shake = Math.max(state.fx.shake, p.bounceCount > 0 ? 8 : 5);
+
+    if (state.timingAssist && act.cardId && !act.timingPrompted) {
+      const card = getCardById(act.cardId);
+      if (card && card.perfect) {
+        act.timingPrompted = true;
+        state.timing = createTimingPrompt({
+          kind: 'STRIKE',
+          x: enemy.x,
+          y: enemy.y,
+          windowMs: state.perfectWindowMs,
+          payload: { cardId: card.id, targetId: enemy.id, dashAngle: dashAng },
+        });
+      }
+    }
   },
 
   onEnemyWallSlam(state, enemy) {
     state.metrics.wallSlams += 1;
+    const bonus = state.turnFlags ? state.turnFlags.collisionDamageBonus : 0;
     const hookRes = runHook(
       HOOK_EVENTS.ON_COLLISION,
-      { impactDamage: PHYSICS.wallSlamDamage },
+      { impactDamage: PHYSICS.wallSlamDamage + bonus },
       state.hookSources
     );
     dealDamageToEnemy(state, enemy, hookRes.payload.impactDamage, 'WALL SLAM');
@@ -71,16 +123,18 @@ export const PHYSICS_HOOKS = Object.freeze({
     state.fx.shake = Math.max(state.fx.shake, 6);
 
     if (state.chassisId === 'aegis') {
-      state.player.shield += 3;
-      addPopup(state, state.player.x, state.player.y - 22, '방어 +3', '#34d399', 12);
+      const gain = 3 + (state.turnFlags ? state.turnFlags.collisionShieldBonus : 0);
+      state.player.shield += gain;
+      addPopup(state, state.player.x, state.player.y - 22, `방어 +${gain}`, '#34d399', 12);
     }
   },
 
   onEnemyChainCollision(state, a, b) {
     state.metrics.chainHits += 1;
+    const bonus = state.turnFlags ? state.turnFlags.collisionDamageBonus : 0;
     const hookRes = runHook(
       HOOK_EVENTS.ON_COLLISION,
-      { impactDamage: PHYSICS.chainHitDamage },
+      { impactDamage: PHYSICS.chainHitDamage + bonus },
       state.hookSources
     );
     const dmg = hookRes.payload.impactDamage;
@@ -92,8 +146,9 @@ export const PHYSICS_HOOKS = Object.freeze({
     logBattle(state, `연쇄 충돌! ${a.name} ↔ ${b.name} (${dmg} 피해)`);
 
     if (state.chassisId === 'aegis') {
-      state.player.shield += 3;
-      addPopup(state, state.player.x, state.player.y - 22, '방어 +3', '#34d399', 12);
+      const gain = 3 + (state.turnFlags ? state.turnFlags.collisionShieldBonus : 0);
+      state.player.shield += gain;
+      addPopup(state, state.player.x, state.player.y - 22, `방어 +${gain}`, '#34d399', 12);
     }
   },
 
@@ -121,25 +176,39 @@ export const PHYSICS_HOOKS = Object.freeze({
   },
 });
 
+export function finalizeActiveAction(state) {
+  const act = state.activeAction;
+  if (!act) return;
+
+  if (act.drawPerBounce && state.player.bounceCount > 0) {
+    drawCards(state.deck, act.drawPerBounce * state.player.bounceCount, state.rng);
+    logBattle(state, `도탄 보너스로 카드 ${act.drawPerBounce * state.player.bounceCount}장 드로우`);
+  }
+  if (act.echoBlastDamage && act.lastBouncePos) {
+    const { x, y } = act.lastBouncePos;
+    addRing(state, x, y, 115, '#22d3ee', 4);
+    for (const e of state.enemies) {
+      if (e.hp > 0 && Math.hypot(e.x - x, e.y - y) <= 115 + e.radius) {
+        dealDamageToEnemy(state, e, act.echoBlastDamage, 'PHANTOM');
+      }
+    }
+  }
+  state.activeAction = null;
+}
+
 export function applyBattleOutcomeToRun(run, battle, now = new Date().toISOString()) {
   const isVictory = battle.phase === 'VICTORY';
   let next = {
     ...run,
     floor: isVictory ? run.floor + 1 : run.floor,
-    pilot: {
-      ...run.pilot,
-      hp: Math.max(0, battle.player.hp),
-      shield: 0,
-    },
-    economy: {
-      ...run.economy,
-      credits: run.economy.credits + (isVictory ? battle.creditsReward : 0),
-    },
+    pilot: { ...run.pilot, hp: Math.max(0, battle.player.hp), shield: 0 },
+    economy: { ...run.economy, credits: run.economy.credits + (isVictory ? battle.creditsReward : 0) },
     stats: {
       ...run.stats,
       turns: run.stats.turns + battle.turn,
       battlesWon: run.stats.battlesWon + (isVictory ? 1 : 0),
       bankShots: run.stats.bankShots + battle.metrics.bankShots,
+      perfectTimings: run.stats.perfectTimings + battle.metrics.perfectTimings,
     },
     updatedAt: now,
   };
@@ -147,7 +216,7 @@ export function applyBattleOutcomeToRun(run, battle, now = new Date().toISOStrin
   if (isVictory) {
     next = addChronicleEntry(
       next,
-      `[${battle.encounterName}] 격파 (${battle.turn}턴 · 도탄 ${battle.metrics.bankShots} · 연쇄 ${battle.metrics.chainHits}) +${battle.creditsReward} CR`,
+      `[${battle.encounterName}] 격파 (${battle.turn}턴 · Perfect ${battle.metrics.perfectTimings} · 도탄 ${battle.metrics.bankShots}) +${battle.creditsReward} CR`,
       'BATTLE',
       now
     );

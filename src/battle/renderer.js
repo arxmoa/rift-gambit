@@ -1,4 +1,7 @@
+import { computeAimShotPreview } from './card-actions.js';
+import { getSelectedCardDef } from './engine.js';
 import { ARENA, PHYSICS, computeTrajectoryPreview } from './physics.js';
+import { isInsideSweetSpot } from './timing.js';
 
 function drawPolygon(ctx, sides, radius) {
   ctx.beginPath();
@@ -30,11 +33,13 @@ function drawGrid(ctx, phase) {
   ctx.stroke();
 
   const borderColor =
-    phase === 'ANIMATING'
-      ? 'rgba(251, 191, 36, 0.55)'
-      : phase === 'DEFEAT'
-        ? 'rgba(251, 113, 133, 0.55)'
-        : 'rgba(34, 211, 238, 0.32)';
+    phase === 'GUARD_TIMING'
+      ? 'rgba(253, 224, 71, 0.75)'
+      : phase === 'ANIMATING'
+        ? 'rgba(251, 191, 36, 0.55)'
+        : phase === 'DEFEAT'
+          ? 'rgba(251, 113, 133, 0.55)'
+          : 'rgba(34, 211, 238, 0.32)';
   ctx.strokeStyle = borderColor;
   ctx.lineWidth = 2;
   ctx.strokeRect(ARENA.pad, ARENA.pad, ARENA.width - ARENA.pad * 2, ARENA.height - ARENA.pad * 2);
@@ -64,13 +69,22 @@ function drawEnemyTelegraphs(ctx, state) {
 }
 
 function drawAimPreview(ctx, state, aim, timeSec) {
-  const preview = computeTrajectoryPreview(state, aim.dx, aim.dy, aim.power);
+  const card = getSelectedCardDef(state);
+  const isShot = card && card.exec === 'aim-shot';
+  const prevBounces = state.player.maxBounces;
+  if (card && card.params && card.params.bonusBounces) {
+    state.player.maxBounces += card.params.bonusBounces;
+  }
+  const preview = isShot
+    ? computeAimShotPreview(state, aim.dx, aim.dy, card)
+    : computeTrajectoryPreview(state, aim.dx, aim.dy, aim.power);
+  state.player.maxBounces = prevBounces;
 
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
-  ctx.setLineDash([7, 6]);
+  ctx.setLineDash(isShot ? [10, 4] : [7, 6]);
   ctx.lineDashOffset = -timeSec * 44;
-  ctx.strokeStyle = 'rgba(34, 211, 238, 0.9)';
+  ctx.strokeStyle = isShot ? 'rgba(251, 191, 36, 0.92)' : 'rgba(34, 211, 238, 0.9)';
   ctx.lineWidth = 2.4;
   ctx.beginPath();
   preview.points.forEach((pt, idx) => {
@@ -130,14 +144,12 @@ function drawHazards(ctx, hazards) {
     ctx.beginPath();
     ctx.arc(0, 0, h.radius + 4, 0, Math.PI * 2);
     ctx.fill();
-
     ctx.fillStyle = h.color;
     drawPolygon(ctx, 8, h.radius);
     ctx.fill();
     ctx.strokeStyle = '#fef3c7';
     ctx.lineWidth = 1.5;
     ctx.stroke();
-
     ctx.fillStyle = '#070a12';
     ctx.font = '900 11px sans-serif';
     ctx.textAlign = 'center';
@@ -177,19 +189,21 @@ function drawEnemies(ctx, enemies) {
     ctx.fillRect(-bw / 2, by, bw * Math.max(0, e.hp / e.maxHp), 4);
 
     if (e.intent) {
-      const badgeColor = e.intent.kind === 'guard' ? '#c4b5fd' : '#fda4af';
       ctx.font = '800 10.5px sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'bottom';
-      ctx.fillStyle = badgeColor;
+      ctx.fillStyle = e.intent.kind === 'guard' ? '#c4b5fd' : '#fda4af';
       ctx.fillText(e.intent.label, 0, -e.radius - 5);
     }
 
+    const tags = [e.shield > 0 ? `${e.hp}+${e.shield}` : String(e.hp)];
+    if (e.mark > 0) tags.push('표식');
+    if (e.vulnerable > 0) tags.push('취약');
     ctx.font = '700 9.5px monospace';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
     ctx.fillStyle = '#cbd5e1';
-    ctx.fillText(e.shield > 0 ? `${e.hp}+${e.shield}` : String(e.hp), 0, by + 5);
+    ctx.fillText(tags.join(' '), 0, by + 5);
     ctx.restore();
   }
 }
@@ -216,7 +230,6 @@ function drawPlayer(ctx, player) {
 
   ctx.save();
   ctx.translate(player.x, player.y);
-
   if (player.shield > 0) {
     ctx.strokeStyle = 'rgba(52, 211, 153, 0.85)';
     ctx.lineWidth = 2.6;
@@ -224,7 +237,6 @@ function drawPlayer(ctx, player) {
     ctx.arc(0, 0, player.radius + 6, 0, Math.PI * 2);
     ctx.stroke();
   }
-
   ctx.rotate(player.angle);
   ctx.fillStyle = player.hitFlash > 0 ? '#fb7185' : '#f8fafc';
   ctx.beginPath();
@@ -234,7 +246,6 @@ function drawPlayer(ctx, player) {
   ctx.lineTo(-10, 10);
   ctx.closePath();
   ctx.fill();
-
   ctx.fillStyle = '#22d3ee';
   ctx.beginPath();
   ctx.moveTo(10, 0);
@@ -243,6 +254,40 @@ function drawPlayer(ctx, player) {
   ctx.lineTo(-4, 4.5);
   ctx.closePath();
   ctx.fill();
+  ctx.restore();
+}
+
+function drawTimingPrompt(ctx, timing) {
+  if (!timing || timing.resolved) return;
+  const maxR = 68;
+  const minR = 14;
+  const progress = Math.min(1, timing.elapsedMs / timing.totalMs);
+  const currR = maxR - (maxR - minR) * progress;
+  const targetR = maxR - (maxR - minR) * (timing.targetMs / timing.totalMs);
+  const sweet = isInsideSweetSpot(timing);
+
+  ctx.save();
+  ctx.fillStyle = 'rgba(7, 10, 18, 0.34)';
+  ctx.fillRect(0, 0, ARENA.width, ARENA.height);
+
+  ctx.strokeStyle = sweet ? '#fde047' : 'rgba(253, 224, 71, 0.45)';
+  ctx.lineWidth = sweet ? 4.5 : 2.5;
+  ctx.beginPath();
+  ctx.arc(timing.x, timing.y, targetR, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.strokeStyle = sweet ? '#ffffff' : '#22d3ee';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.arc(timing.x, timing.y, currR, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.font = '900 13px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = sweet ? '#fde047' : '#f8fafc';
+  const msg = timing.kind === 'GUARD' ? 'TAP! JUST GUARD' : 'TAP! PERFECT';
+  ctx.fillText(msg, timing.x, Math.max(32, timing.y - targetR - 14));
   ctx.restore();
 }
 
@@ -294,11 +339,8 @@ function drawFx(ctx, fx) {
 export function renderBattleCanvas(ctx, state, aim, timeSec) {
   ctx.save();
   if (state.fx.shake > 0.3) {
-    const sx = (Math.random() - 0.5) * state.fx.shake;
-    const sy = (Math.random() - 0.5) * state.fx.shake;
-    ctx.translate(sx, sy);
+    ctx.translate((Math.random() - 0.5) * state.fx.shake, (Math.random() - 0.5) * state.fx.shake);
   }
-
   drawGrid(ctx, state.phase);
   drawEnemyTelegraphs(ctx, state);
   if (aim.active && aim.power >= PHYSICS.minPower && state.phase === 'PLAYER_TURN') {
@@ -308,5 +350,6 @@ export function renderBattleCanvas(ctx, state, aim, timeSec) {
   drawEnemies(ctx, state.enemies);
   drawPlayer(ctx, state.player);
   drawFx(ctx, state.fx);
+  drawTimingPrompt(ctx, state.timing);
   ctx.restore();
 }
