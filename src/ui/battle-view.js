@@ -1,12 +1,21 @@
 import {
   BATTLE_PHASES,
-  launchSlingshotDash,
-  performGuardAction,
+  executeSelectedAimAction,
+  getSelectedCardDef,
   resolveEnemyTurn,
+  selectHandCard,
   stepBattle,
+  triggerTimingTap,
 } from '../battle/engine.js';
 import { ARENA, clamp } from '../battle/physics.js';
 import { renderBattleCanvas } from '../battle/renderer.js';
+import { getCardById } from '../data/cards.js';
+
+const EXEC_LABELS = Object.freeze({
+  slingshot: '슬링샷',
+  'aim-shot': '조준 사격',
+  instant: '즉시 발동',
+});
 
 export function getBattleElements() {
   return {
@@ -16,9 +25,11 @@ export function getBattleElements() {
     hp: document.getElementById('battle-hp'),
     shield: document.getElementById('battle-shield'),
     ap: document.getElementById('battle-ap'),
+    piles: document.getElementById('battle-piles'),
     canvas: document.getElementById('battle-canvas'),
     log: document.getElementById('battle-log'),
-    btnGuard: document.getElementById('btn-battle-guard'),
+    hand: document.getElementById('battle-hand'),
+    btnTiming: document.getElementById('btn-battle-timing'),
     btnAimMode: document.getElementById('btn-battle-aim-mode'),
     btnEndTurn: document.getElementById('btn-battle-end-turn'),
     resultBox: document.getElementById('battle-result-box'),
@@ -35,6 +46,7 @@ export function createBattleController(els, options) {
   let lastTs = 0;
   let elapsed = 0;
   let aimMode = options.initialAimMode === 'push' ? 'push' : 'pull';
+  let timingAssist = options.initialTimingAssist !== false;
 
   const aim = {
     active: false,
@@ -72,6 +84,52 @@ export function createBattleController(els, options) {
     aim.power = clamp(Math.hypot(rawDx, rawDy) / 110, 0, 1);
   }
 
+  function renderHand() {
+    els.hand.innerHTML = '';
+    if (!state) return;
+    const canAct = state.phase === BATTLE_PHASES.PLAYER_TURN;
+
+    for (const inst of state.deck.hand) {
+      const def = getCardById(inst.cardId);
+      if (!def) continue;
+      const selected = state.selectedCardUid === inst.uid;
+      const affordable = canAct && state.player.energy >= def.cost;
+
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `hand-card exec-${def.exec} ${selected ? 'is-selected' : ''}`.trim();
+      btn.disabled = !affordable;
+
+      const head = document.createElement('div');
+      head.className = 'hand-card-head';
+      const nameEl = document.createElement('span');
+      nameEl.className = 'hand-card-name';
+      nameEl.textContent = def.name;
+      const costEl = document.createElement('span');
+      costEl.className = 'hand-card-cost';
+      costEl.textContent = `${def.cost} AP`;
+      head.appendChild(nameEl);
+      head.appendChild(costEl);
+
+      const tagEl = document.createElement('div');
+      tagEl.className = 'hand-card-tag';
+      tagEl.textContent = EXEC_LABELS[def.exec] || def.exec;
+
+      const descEl = document.createElement('div');
+      descEl.className = 'hand-card-desc';
+      descEl.textContent = def.desc;
+
+      btn.appendChild(head);
+      btn.appendChild(tagEl);
+      btn.appendChild(descEl);
+
+      btn.addEventListener('click', () => {
+        if (state && selectHandCard(state, inst.uid)) syncHud();
+      });
+      els.hand.appendChild(btn);
+    }
+  }
+
   function syncHud() {
     if (!state) return;
     const p = state.player;
@@ -80,6 +138,7 @@ export function createBattleController(els, options) {
     els.hp.textContent = `HP ${p.hp}/${p.maxHp}`;
     els.shield.textContent = `방어 ${p.shield}`;
     els.shield.classList.toggle('has-shield', p.shield > 0);
+    els.piles.textContent = `덱 ${state.deck.drawPile.length} · 버림 ${state.deck.discardPile.length} · 소멸 ${state.deck.exhaustPile.length}`;
 
     els.ap.innerHTML = '';
     for (let i = 0; i < p.energyMax; i += 1) {
@@ -88,13 +147,20 @@ export function createBattleController(els, options) {
       els.ap.appendChild(pip);
     }
 
+    const activeCard = getSelectedCardDef(state);
     const latestLog = state.logs[state.logs.length - 1] || '';
-    els.log.textContent = latestLog;
+    els.log.textContent =
+      state.phase === BATTLE_PHASES.PLAYER_TURN && activeCard
+        ? `[${activeCard.name}] 선택됨 · 아레나를 드래그해 발사 (${latestLog})`
+        : latestLog;
 
     const canAct = state.phase === BATTLE_PHASES.PLAYER_TURN;
-    els.btnGuard.disabled = !canAct || p.energy < 1;
     els.btnEndTurn.disabled = !canAct;
+    els.btnTiming.textContent = timingAssist ? '타이밍: ON' : '타이밍: OFF';
+    els.btnTiming.classList.toggle('is-active-toggle', timingAssist);
     els.btnAimMode.textContent = aimMode === 'pull' ? '조준: 당기기' : '조준: 밀기';
+
+    renderHand();
 
     const finished =
       state.phase === BATTLE_PHASES.VICTORY || state.phase === BATTLE_PHASES.DEFEAT;
@@ -105,7 +171,7 @@ export function createBattleController(els, options) {
       els.resultTitle.className = `battle-result-title ${win ? 'is-win' : 'is-loss'}`;
       const m = state.metrics;
       els.resultMeta.textContent = win
-        ? `${state.turn}턴 · 도탄 ${m.bankShots} · 벽 충돌 ${m.wallSlams} · 연쇄 ${m.chainHits} · 배럴 ${m.barrelsDetonated} · 보상 +${state.creditsReward} CR`
+        ? `${state.turn}턴 · Perfect ${m.perfectTimings} · 도탄 ${m.bankShots} · 연쇄 ${m.chainHits} · +${state.creditsReward} CR`
         : `${state.turn}턴 생존 · 누적 피해 ${m.totalDamageDealt}`;
       els.btnContinue.textContent = win ? '보상 수령 → 맵 복귀' : '타이틀로 돌아가기';
     }
@@ -118,15 +184,24 @@ export function createBattleController(els, options) {
     elapsed += dt;
 
     const prevPhase = state.phase;
+    const prevHandLen = state.deck.hand.length;
     stepBattle(state, dt);
-    if (state.phase !== prevPhase) syncHud();
+    if (state.phase !== prevPhase || state.deck.hand.length !== prevHandLen) syncHud();
 
     renderBattleCanvas(ctx, state, aim, elapsed);
     rafId = requestAnimationFrame(frame);
   }
 
   els.canvas.addEventListener('pointerdown', (e) => {
-    if (!state || state.phase !== BATTLE_PHASES.PLAYER_TURN || state.player.energy < 1) return;
+    if (!state) return;
+    if (state.timing && !state.timing.resolved) {
+      e.preventDefault();
+      triggerTimingTap(state);
+      syncHud();
+      return;
+    }
+    const card = getSelectedCardDef(state);
+    if (state.phase !== BATTLE_PHASES.PLAYER_TURN || !card || state.player.energy < card.cost) return;
     e.preventDefault();
     els.canvas.setPointerCapture(e.pointerId);
     const pt = toArenaCoords(e.clientX, e.clientY);
@@ -155,9 +230,7 @@ export function createBattleController(els, options) {
     aim.currX = pt.x;
     aim.currY = pt.y;
     updateAimVector();
-    if (state && launchSlingshotDash(state, aim.dx, aim.dy, aim.power)) {
-      syncHud();
-    }
+    if (state && executeSelectedAimAction(state, aim.dx, aim.dy, aim.power)) syncHud();
     aim.active = false;
     aim.pointerId = null;
   }
@@ -168,18 +241,29 @@ export function createBattleController(els, options) {
     aim.pointerId = null;
   });
 
-  els.btnGuard.addEventListener('click', () => {
-    if (state && performGuardAction(state)) syncHud();
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'Space' && state && state.timing && !state.timing.resolved) {
+      e.preventDefault();
+      triggerTimingTap(state);
+      syncHud();
+    }
   });
 
-  els.btnEndTurn.addEventListener('click', () => {
-    if (state && resolveEnemyTurn(state)) syncHud();
+  els.btnTiming.addEventListener('click', () => {
+    timingAssist = !timingAssist;
+    if (state) state.timingAssist = timingAssist;
+    if (typeof options.onTimingAssistChange === 'function') options.onTimingAssistChange(timingAssist);
+    syncHud();
   });
 
   els.btnAimMode.addEventListener('click', () => {
     aimMode = aimMode === 'pull' ? 'push' : 'pull';
     if (typeof options.onAimModeChange === 'function') options.onAimModeChange(aimMode);
     syncHud();
+  });
+
+  els.btnEndTurn.addEventListener('click', () => {
+    if (state && resolveEnemyTurn(state)) syncHud();
   });
 
   els.btnContinue.addEventListener('click', () => {
@@ -192,6 +276,7 @@ export function createBattleController(els, options) {
   function start(battleState) {
     stop();
     state = battleState;
+    state.timingAssist = timingAssist;
     aim.active = false;
     els.screen.hidden = false;
     resizeCanvas();

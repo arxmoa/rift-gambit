@@ -2,7 +2,7 @@
   padding: 12px 12px 14px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
 }
 
 .battle-hud-top {
@@ -15,6 +15,12 @@
 .battle-title {
   font-size: 14px;
   font-weight: 800;
+}
+
+.battle-piles {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--text-muted);
 }
 
 .battle-turn-pill {
@@ -85,7 +91,7 @@
   position: relative;
   width: 100%;
   aspect-ratio: 360 / 420;
-  max-height: 58dvh;
+  max-height: 48dvh;
   margin: 0 auto;
   border-radius: var(--radius-md);
   overflow: hidden;
@@ -102,15 +108,95 @@
 }
 
 .battle-log {
-  font-size: 12px;
+  font-size: 11.5px;
   color: var(--text-muted);
   background: var(--bg-elevated);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  padding: 7px 10px;
+  padding: 6px 10px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.battle-hand {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 7px;
+}
+
+.hand-card {
+  appearance: none;
+  text-align: left;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--cyan);
+  border-radius: var(--radius-sm);
+  padding: 8px 9px;
+  background: var(--bg-elevated);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  transition: transform 0.1s ease, border-color 0.14s ease, background-color 0.14s ease;
+}
+
+.hand-card.exec-aim-shot { border-left-color: var(--amber); }
+.hand-card.exec-instant { border-left-color: var(--emerald); }
+
+.hand-card.is-selected {
+  border-color: var(--cyan);
+  background: rgba(34, 211, 238, 0.13);
+  box-shadow: 0 0 0 1px rgba(34, 211, 238, 0.5) inset;
+}
+
+.hand-card.exec-aim-shot.is-selected {
+  border-color: var(--amber);
+  background: rgba(251, 191, 36, 0.12);
+}
+
+.hand-card:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.hand-card:not(:disabled):active {
+  transform: scale(0.97);
+}
+
+.hand-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.hand-card-name {
+  font-size: 12.5px;
+  font-weight: 800;
+}
+
+.hand-card-cost {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 800;
+  color: var(--amber);
+}
+
+.hand-card-tag {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--cyan);
+}
+
+.hand-card.exec-aim-shot .hand-card-tag { color: var(--amber); }
+.hand-card.exec-instant .hand-card-tag { color: var(--emerald); }
+
+.hand-card-desc {
+  font-size: 11px;
+  color: var(--text-muted);
+  line-height: 1.3;
 }
 
 .battle-controls {
@@ -120,9 +206,14 @@
 }
 
 .battle-controls .btn {
-  min-height: 42px;
-  padding: 8px 6px;
-  font-size: 12.5px;
+  min-height: 40px;
+  padding: 7px 6px;
+  font-size: 12px;
+}
+
+.btn.is-active-toggle {
+  border-color: rgba(251, 191, 36, 0.55);
+  color: var(--amber);
 }
 
 .battle-result-box {
@@ -154,6 +245,9 @@
 
 @media (max-width: 360px) {
   .battle-controls .btn {
-    font-size: 11.5px;
+    font-size: 11px;
+  }
+  .hand-card-name {
+    font-size: 12px;
   }
 }

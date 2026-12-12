@@ -17,12 +17,13 @@
 - [x] **SL-03: 전술 아레나 & 키네틱 물리 MVP**
   - 적 3종(추적 드론 / 저격 랜서 / 중장갑 파수병), 플라즈마 배럴, 섹터 1 교전 3종 (`src/data/enemies.js`)
   - 턴제 에너지(AP) · 100% 적 의도 예고 · 방어 · 턴 종료 루프 (`src/battle/engine.js`, `src/battle/resolver.js`)
-  - 드래그 슬링샷 돌진 · 벽 도탄 예측 & 도탄 증폭 · 적 넉백 · 벽 충돌(`WALL SLAM`) · 적-적 연쇄 충돌(`CHAIN`) · 배럴 기폭 (`src/battle/physics.js`)
-  - HTML5 Canvas 렌더러(의도 예고선 · 도탄 궤적 · 폭발 범위 프리뷰 · 히트스톱/쉐이크) & 전투 UI (`src/battle/renderer.js`, `src/ui/battle-view.js`, `styles/battle.css`)
-  - 물리·충돌·턴 순환 단위 테스트 (`tests/battle.test.mjs`)
-- [ ] **SL-04: 덱빌딩 엔진 & 선택적 원탭 타이밍**
-  - 드로우/버림/소멸 루프, 선언형 카드 인터프리터, 기본+전술 카드 18종
-  - 충돌·방어 순간 원탭 `Perfect Trigger` 보너스(실패 무페널티)
+  - 드래그 슬링샷 돌진 · 벽 도탄 예측 & 도탄 증폭 · 적 넉백 · 벽 충돌 · 연쇄 충돌 · 배럴 기폭 (`src/battle/physics.js`)
+  - HTML5 Canvas 렌더러 & 전투 UI (`src/battle/renderer.js`, `src/ui/battle-view.js`) 및 테스트 (`tests/battle.test.mjs`)
+- [x] **SL-04: 덱빌딩 엔진 & 선택적 원탭 타이밍**
+  - 선언형 카드 18종(스타터 8 · 공용 전술 7 · 기체 시그니처 3) (`src/data/cards.js`)
+  - 드로우/버림/소멸/재셔플 덱 순환 (`src/battle/deck.js`) 및 카드 인터프리터 (`src/battle/card-actions.js`)
+  - 공격(`STRIKE`)·방어(`GUARD`) 선택적 원탭 `Perfect Trigger`(실패 무페널티, `ON_PERFECT_TIMING` 훅 & 볼트 패시브 연동, `타이밍 ON/OFF` 토글) (`src/battle/timing.js`, `src/battle/fx-renderer.js`)
+  - 하단 핸드 카드 UI · 덱 카운터 · 직선 사격 프리뷰 (`src/ui/battle-view.js`, `styles/battle.css`) 및 단위 테스트 (`tests/deck-timing.test.mjs`)
 - [ ] **SL-05: 분기형 노드 맵 & 런 순환 루프**
   - 다중 경로 노드 맵 생성기(전투·엘리트·상점·휴식·`?`·보스)
   - 전투 보상(카드 3택·크레딧) 및 섹터 클리어/패배 순환

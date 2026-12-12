@@ -30,8 +30,13 @@ let originSession = null;
 
 const battleController = createBattleController(battleEls, {
   initialAimMode: prefs.aimMode,
+  initialTimingAssist: prefs.timingAssist,
   onAimModeChange(nextMode) {
     prefs = { ...prefs, aimMode: nextMode };
+    savePrefs(prefs);
+  },
+  onTimingAssistChange(nextAssist) {
+    prefs = { ...prefs, timingAssist: nextAssist };
     savePrefs(prefs);
   },
   onComplete(finishedBattle) {
@@ -121,7 +126,9 @@ function openBattle() {
   shellEls.titleScreen.hidden = true;
   shellEls.runScreen.hidden = true;
   originEls.originScreen.hidden = true;
-  battleController.start(createBattleState(activeRun));
+  battleController.start(
+    createBattleState(activeRun, { timingAssist: prefs.timingAssist, strictDeck: true })
+  );
 }
 
 function collectPilotHookSources(run) {

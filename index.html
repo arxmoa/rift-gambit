@@ -19,7 +19,7 @@
     <div id="pwa-banner" class="pwa-banner" hidden></div>
 
     <section id="title-screen" class="panel">
-      <div class="eyebrow">SL-03 // TACTICAL KINETIC ROGUELITE</div>
+      <div class="eyebrow">SL-04 // TACTICAL KINETIC ROGUELITE</div>
       <h1 class="title-heading">RIFT<br><span>GAMBIT</span></h1>
       <p class="subtitle">턴제 덱빌딩 전술 × 물리 슬링샷 × 확률성 분기 크로니클</p>
 
@@ -67,7 +67,10 @@
 
     <section id="battle-screen" class="panel battle-panel" hidden>
       <div class="battle-hud-top">
-        <span id="battle-title" class="battle-title">전술 교전</span>
+        <div>
+          <div id="battle-title" class="battle-title">전술 교전</div>
+          <div id="battle-piles" class="battle-piles">덱 0 · 버림 0 · 소멸 0</div>
+        </div>
         <span id="battle-turn" class="battle-turn-pill">TURN 1</span>
       </div>
 
@@ -88,10 +91,11 @@
         </div>
       </div>
 
-      <div id="battle-log" class="battle-log">드래그하여 슬링샷 조준 후 떼면 돌진합니다.</div>
+      <div id="battle-log" class="battle-log">카드를 탭하거나 아레나를 드래그해 출격하세요.</div>
+      <div id="battle-hand" class="battle-hand" aria-label="전술 핸드 카드"></div>
 
       <div class="battle-controls">
-        <button id="btn-battle-guard" class="btn" type="button">방어 (1 AP)</button>
+        <button id="btn-battle-timing" class="btn" type="button">타이밍: ON</button>
         <button id="btn-battle-aim-mode" class="btn" type="button">조준: 당기기</button>
         <button id="btn-battle-end-turn" class="btn btn-primary" type="button">턴 종료</button>
       </div>
