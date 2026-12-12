@@ -36,7 +36,7 @@ test('createBattleState spawns telegraphed intents and computes wall ricochet pr
 test('slingshot dash hits enemies, deals damage, knocks them back, and consumes 1 AP', () => {
   const run = createReadyRun('RG-BTL-02', 'ronin');
   const battle = createBattleState(run, { encounterIndex: 0 });
-  const target = battle.enemies[2]; // centered enemy at (185, 175)
+  const target = battle.enemies[2];
   const hpBefore = target.hp;
   const yBefore = target.y;
 
@@ -76,10 +76,10 @@ test('knocked-back enemy triggers enemy-to-enemy chain collision damage', () => 
   a.y = 225;
   a.hp = 60;
   b.x = 180;
-  b.y = 155;
+  b.y = 110;
   b.hp = 60;
 
-  simulateFullDash(battle, 0, -1, 0.42);
+  simulateFullDash(battle, 0, -1, 0.15);
   assert.ok(battle.metrics.chainHits >= 1);
   assert.ok(b.hp < 60);
 });
