@@ -1,0 +1,130 @@
+.title-hero-art {
+  width: 100%;
+  margin: 2px 0 10px;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  border: 1px solid rgba(56, 189, 248, 0.32);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.42);
+  line-height: 0;
+}
+
+.title-hero-art svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.story-portrait {
+  width: 62px;
+  height: 62px;
+  padding: 2px;
+  overflow: hidden;
+}
+
+.story-portrait svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 11px;
+}
+
+.story-portrait.is-boss {
+  box-shadow: 0 0 22px rgba(251, 113, 133, 0.42);
+}
+
+.story-portrait.is-signal {
+  box-shadow: 0 0 22px rgba(192, 132, 252, 0.45);
+}
+
+.chassis-tab {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+
+.pilot-tab-avatar {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  overflow: hidden;
+  line-height: 0;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+}
+
+.pilot-tab-avatar svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.pilot-story-top {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+
+.pilot-story-avatar {
+  width: 64px;
+  height: 64px;
+  flex-shrink: 0;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1.5px solid rgba(34, 211, 238, 0.45);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
+  line-height: 0;
+}
+
+.pilot-story-avatar svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.pilot-story-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.chatter-glyph {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  overflow: hidden;
+  line-height: 0;
+}
+
+.chatter-glyph svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.outcome-emblem-wrap {
+  display: flex;
+  justify-content: center;
+  margin: 2px 0 4px;
+}
+
+.outcome-emblem {
+  width: 86px;
+  height: 86px;
+  border-radius: 50%;
+  line-height: 0;
+  box-shadow: 0 0 26px rgba(34, 211, 238, 0.28);
+}
+
+.outcome-emblem.tone-emerald { box-shadow: 0 0 28px rgba(52, 211, 153, 0.36); }
+.outcome-emblem.tone-amber { box-shadow: 0 0 28px rgba(251, 191, 36, 0.36); }
+.outcome-emblem.tone-violet { box-shadow: 0 0 28px rgba(192, 132, 252, 0.38); }
+.outcome-emblem.tone-true { box-shadow: 0 0 34px rgba(253, 224, 71, 0.48); }
+.outcome-emblem.tone-defeat { box-shadow: 0 0 24px rgba(251, 113, 133, 0.3); }
+
+.outcome-emblem svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
