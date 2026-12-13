@@ -4,6 +4,7 @@ import { grantVoltPerfectEnergy } from './card-actions.js';
 import { TURN_DRAW_COUNT, discardHand, drawCards, pickFirstActionCardUid } from './deck.js';
 import { addPopup, addRing, logBattle, queueSound } from './fx.js';
 import { ARENA, clamp } from './physics.js';
+import { formatIntentLabel } from './tooltips.js';
 
 const NON_ATTACK_INTENTS = new Set(['guard', 'shield-all']);
 
@@ -50,20 +51,16 @@ export function planEnemyIntents(state) {
     const atk = arch.attackDamage + (e.attackBonus || 0);
 
     if (kind === 'guard') {
-      e.intent = { kind: 'guard', value: arch.guardGain, label: `방어 +${arch.guardGain}`, angle: ang };
+      const value = arch.guardGain;
+      e.intent = { kind: 'guard', value, label: formatIntentLabel('guard', value), angle: ang };
     } else if (kind === 'shield-all') {
-      const val = Math.max(4, Math.round(arch.guardGain * 0.85));
-      e.intent = { kind: 'shield-all', value: val, label: `전원방벽 +${val}`, angle: ang };
+      const value = Math.max(4, Math.round(arch.guardGain * 0.85));
+      e.intent = { kind: 'shield-all', value, label: formatIntentLabel('shield-all', value), angle: ang };
     } else if (kind === 'reposition') {
-      const dmg = Math.max(4, atk - 2);
-      e.intent = { kind: 'reposition', value: dmg, label: `기동 ${dmg}`, angle: ang };
-    } else if (kind === 'drain') {
-      e.intent = { kind: 'drain', value: atk, label: `흡수 ${atk}`, angle: ang };
-    } else if (kind === 'rift-pulse') {
-      e.intent = { kind: 'rift-pulse', value: atk, label: `심연파동 ${atk}`, angle: ang };
+      const value = Math.max(4, atk - 2);
+      e.intent = { kind: 'reposition', value, label: formatIntentLabel('reposition', value), angle: ang };
     } else {
-      const name = kind === 'snipe' ? '저격' : kind === 'slam' ? '강타' : '돌격';
-      e.intent = { kind, value: atk, label: `${name} ${atk}`, angle: ang };
+      e.intent = { kind, value: atk, label: formatIntentLabel(kind, atk), angle: ang };
     }
   }
 }
@@ -86,9 +83,9 @@ export function finishEnemyTurn(state, justGuard = false) {
     state.metrics.perfectTimings += 1;
     grantVoltPerfectEnergy(state);
     addRing(state, p.x, p.y, 58, '#fde047', 4);
-    addPopup(state, p.x, p.y - 28, `JUST GUARD -${reductionPool}`, '#fde047', 14);
+    addPopup(state, p.x, p.y - 28, `완벽방어 -${reductionPool}`, '#fde047', 14);
     queueSound(state, 'perfect');
-    logBattle(state, `저스트 가드 성공! 받는 피해 ${reductionPool} 경감`);
+    logBattle(state, `완벽 방어 성공! 받는 피해 ${reductionPool} 경감`);
   }
 
   let tookDamage = false;
@@ -145,11 +142,11 @@ export function finishEnemyTurn(state, justGuard = false) {
       if (e.intent.kind === 'drain') {
         const heal = Math.max(3, Math.ceil(dmg * 0.5));
         e.hp = Math.min(e.maxHp, e.hp + heal);
-        addPopup(state, e.x, e.y - 20, `+${heal}`, '#e879f9', 12);
+        addPopup(state, e.x, e.y - 20, `흡혈 +${heal}`, '#e879f9', 12);
       }
     } else {
       blockedHit = true;
-      addPopup(state, p.x, p.y - 18, 'BLOCKED', '#34d399', 13);
+      addPopup(state, p.x, p.y - 18, '완전방어!', '#34d399', 13);
     }
 
     if (e.intent.kind === 'rift-pulse') {

@@ -74,7 +74,6 @@ export function drawHazards(ctx, hazards, timeSec = 0) {
       continue;
     }
 
-    // Default: barrel
     ctx.fillStyle = 'rgba(251, 146, 60, 0.18)';
     ctx.beginPath();
     ctx.arc(0, 0, h.radius + 4, 0, Math.PI * 2);
@@ -104,10 +103,10 @@ export function drawTimingPrompt(ctx, timing) {
   const sweet = isInsideSweetSpot(timing);
 
   ctx.save();
-  ctx.fillStyle = 'rgba(7, 10, 18, 0.34)';
+  ctx.fillStyle = 'rgba(7, 10, 18, 0.36)';
   ctx.fillRect(0, 0, ARENA.width, ARENA.height);
 
-  ctx.strokeStyle = sweet ? '#fde047' : 'rgba(253, 224, 71, 0.45)';
+  ctx.strokeStyle = sweet ? '#fde047' : 'rgba(253, 224, 71, 0.48)';
   ctx.lineWidth = sweet ? 4.5 : 2.5;
   ctx.beginPath();
   ctx.arc(timing.x, timing.y, targetR, 0, Math.PI * 2);
@@ -123,7 +122,7 @@ export function drawTimingPrompt(ctx, timing) {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = sweet ? '#fde047' : '#f8fafc';
-  const msg = timing.kind === 'GUARD' ? 'TAP! JUST GUARD' : 'TAP! PERFECT';
+  const msg = timing.kind === 'GUARD' ? '지금 탭! 피해 -25%' : '지금 탭! 추가 보너스';
   ctx.fillText(msg, timing.x, Math.max(32, timing.y - targetR - 14));
   ctx.restore();
 }

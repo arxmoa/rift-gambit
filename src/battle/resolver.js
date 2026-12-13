@@ -59,7 +59,7 @@ export const PHYSICS_HOOKS = Object.freeze({
       if (act.bounceAoeDamage > 0) {
         addRing(state, x, y, 160, '#22d3ee', 2.5);
         for (const e of state.enemies) {
-          if (e.hp > 0) dealDamageToEnemy(state, e, act.bounceAoeDamage, 'ECHO');
+          if (e.hp > 0) dealDamageToEnemy(state, e, act.bounceAoeDamage, '반향');
         }
       }
     }
@@ -83,18 +83,18 @@ export const PHYSICS_HOOKS = Object.freeze({
     if (p.bounceCount > 0 && act.bankedDamageBonus) dmg += act.bankedDamageBonus;
 
     if (p.bounceCount > 0) state.metrics.bankShots += 1;
-    dealDamageToEnemy(state, enemy, dmg, p.bounceCount > 0 ? 'BANK!' : '', {
+    dealDamageToEnemy(state, enemy, dmg, p.bounceCount > 0 ? '도탄!' : '', {
       ignoreShield: Boolean(act.ignoreShield),
     });
     queueSound(state, 'hit');
 
     if (act.markOnHit && enemy.hp > 0) {
       enemy.mark = Math.max(enemy.mark || 0, act.markOnHit);
-      addPopup(state, enemy.x, enemy.y - enemy.radius - 18, '표식', '#fde047', 11);
+      addPopup(state, enemy.x, enemy.y - enemy.radius - 18, `표식+${act.markOnHit}`, '#fde047', 11);
     }
     if (act.vulnerableOnHit && enemy.hp > 0) {
       enemy.vulnerable = (enemy.vulnerable || 0) + act.vulnerableOnHit;
-      addPopup(state, enemy.x, enemy.y - enemy.radius - 28, '취약', '#f472b6', 11);
+      addPopup(state, enemy.x, enemy.y - enemy.radius - 28, `취약+${act.vulnerableOnHit}`, '#f472b6', 11);
     }
 
     const kb = (PHYSICS.playerKnockback * (act.knockbackMult || 1)) / enemy.mass;
@@ -128,7 +128,7 @@ export const PHYSICS_HOOKS = Object.freeze({
       { impactDamage: PHYSICS.wallSlamDamage + bonus, shieldPlayer: 0 },
       state.hookSources
     );
-    dealDamageToEnemy(state, enemy, hookRes.payload.impactDamage, 'WALL SLAM');
+    dealDamageToEnemy(state, enemy, hookRes.payload.impactDamage, '벽충돌');
     addRing(state, enemy.x, enemy.y, 40, '#f472b6', 2.5);
     state.fx.hitstop = Math.max(state.fx.hitstop, 0.04);
     state.fx.shake = Math.max(state.fx.shake, 6);
@@ -145,8 +145,8 @@ export const PHYSICS_HOOKS = Object.freeze({
       state.hookSources
     );
     const dmg = hookRes.payload.impactDamage;
-    dealDamageToEnemy(state, a, dmg, 'CHAIN');
-    dealDamageToEnemy(state, b, dmg, 'CHAIN');
+    dealDamageToEnemy(state, a, dmg, '연쇄충돌');
+    dealDamageToEnemy(state, b, dmg, '연쇄충돌');
     addRing(state, (a.x + b.x) * 0.5, (a.y + b.y) * 0.5, 48, '#fbbf24', 3);
     state.fx.hitstop = Math.max(state.fx.hitstop, 0.055);
     state.fx.shake = Math.max(state.fx.shake, 8);
@@ -163,7 +163,7 @@ export const PHYSICS_HOOKS = Object.freeze({
     queueSound(state, 'bounce');
 
     if (actor === 'player') {
-      addPopup(state, hazard.x, hazard.y - 20, 'PRISM BOOST!', '#67e8f9', 13);
+      addPopup(state, hazard.x, hazard.y - 20, '범퍼 가속!', '#67e8f9', 13);
       logBattle(state, '프리즘 범퍼 반사! 도탄 보너스 +1 & 가속');
       return;
     }
@@ -174,7 +174,7 @@ export const PHYSICS_HOOKS = Object.freeze({
         { impactDamage: (hazard.shockDamage || 6) + bonus, shieldPlayer: 0 },
         state.hookSources
       );
-      dealDamageToEnemy(state, enemy, hookRes.payload.impactDamage, 'PRISM');
+      dealDamageToEnemy(state, enemy, hookRes.payload.impactDamage, '범퍼충격');
       applyCollisionPlayerShield(state, hookRes.payload.shieldPlayer);
     }
   },
@@ -200,7 +200,7 @@ export const PHYSICS_HOOKS = Object.freeze({
         e.y = clamp(e.y + (dy / dist) * step, ARENA.pad + e.radius, ARENA.height - ARENA.pad - e.radius);
         e.vx += (dx / dist) * (170 / e.mass);
         e.vy += (dy / dist) * (170 / e.mass);
-        dealDamageToEnemy(state, e, dmg, 'GRAVITY');
+        dealDamageToEnemy(state, e, dmg, '중력압궤');
       }
     }
   },
@@ -219,7 +219,7 @@ export const PHYSICS_HOOKS = Object.freeze({
     state.fx.hitstop = Math.max(state.fx.hitstop, 0.075);
     state.fx.shake = Math.max(state.fx.shake, 12);
     queueSound(state, 'explosion');
-    logBattle(state, `플라즈마 배럴 기폭! 범위 ${hazard.blastDamage} 피해`);
+    logBattle(state, `플라즈마 배럴 폭발! 주변 적 ${hazard.blastDamage} 피해`);
 
     for (const e of state.enemies) {
       if (e.hp <= 0) continue;
@@ -227,7 +227,7 @@ export const PHYSICS_HOOKS = Object.freeze({
       const dy = e.y - hazard.y;
       const dist = Math.hypot(dx, dy) || 1;
       if (dist <= hazard.blastRadius + e.radius) {
-        dealDamageToEnemy(state, e, hazard.blastDamage, 'BLAST');
+        dealDamageToEnemy(state, e, hazard.blastDamage, '폭발');
         e.vx += (dx / dist) * (hazard.blastKnockback / e.mass);
         e.vy += (dy / dist) * (hazard.blastKnockback / e.mass);
       }
@@ -241,14 +241,14 @@ export function finalizeActiveAction(state) {
 
   if (act.drawPerBounce && state.player.bounceCount > 0) {
     drawCards(state.deck, act.drawPerBounce * state.player.bounceCount, state.rng);
-    logBattle(state, `도탄 보너스로 카드 ${act.drawPerBounce * state.player.bounceCount}장 드로우`);
+    logBattle(state, `도탄 보너스로 카드 ${act.drawPerBounce * state.player.bounceCount}장 뽑기`);
   }
   if (act.echoBlastDamage && act.lastBouncePos) {
     const { x, y } = act.lastBouncePos;
     addRing(state, x, y, 115, '#22d3ee', 4);
     for (const e of state.enemies) {
       if (e.hp > 0 && Math.hypot(e.x - x, e.y - y) <= 115 + e.radius) {
-        dealDamageToEnemy(state, e, act.echoBlastDamage, 'PHANTOM');
+        dealDamageToEnemy(state, e, act.echoBlastDamage, '잔상폭발');
       }
     }
   }
@@ -275,7 +275,7 @@ export function applyBattleOutcomeToRun(run, battle, now = new Date().toISOStrin
   if (isVictory) {
     next = addChronicleEntry(
       next,
-      `[${battle.encounterName}] 격파 (${battle.turn}턴 · Perfect ${battle.metrics.perfectTimings} · 도탄 ${battle.metrics.bankShots}) +${battle.creditsReward} CR`,
+      `[${battle.encounterName}] 격파 (${battle.turn}턴 · 타이밍 ${battle.metrics.perfectTimings} · 도탄 ${battle.metrics.bankShots}) +${battle.creditsReward} CR`,
       'BATTLE',
       now
     );

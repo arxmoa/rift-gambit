@@ -204,16 +204,20 @@ function drawEnemies(ctx, enemies) {
 
     if (e.intent) {
       ctx.font = '800 10.5px sans-serif';
+      const w = ctx.measureText(e.intent.label).width + 10;
+      const ly = -e.radius - 19;
+      ctx.fillStyle = 'rgba(7, 10, 18, 0.82)';
+      ctx.fillRect(-w / 2, ly, w, 15);
       ctx.textAlign = 'center';
-      ctx.textBaseline = 'bottom';
+      ctx.textBaseline = 'middle';
       ctx.fillStyle =
         e.intent.kind === 'guard' || e.intent.kind === 'shield-all' ? '#93c5fd' : '#fda4af';
-      ctx.fillText(e.intent.label, 0, -e.radius - 5);
+      ctx.fillText(e.intent.label, 0, ly + 8);
     }
 
     const tags = [e.shield > 0 ? `${e.hp}+${e.shield}` : String(e.hp)];
-    if (e.mark > 0) tags.push('표식');
-    if (e.vulnerable > 0) tags.push('취약');
+    if (e.mark > 0) tags.push(`표식${e.mark}`);
+    if (e.vulnerable > 0) tags.push(`취약${e.vulnerable}`);
     ctx.font = '700 9.5px monospace';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
