@@ -1,15 +1,16 @@
+import { getPilotCharacter } from '../data/characters.js';
 import { CHASSIS_LIST, getChassisById } from '../data/chassis.js';
 import { getFlawById, getQuirkById } from '../data/origin-pool.js';
 
 export function getOriginElements() {
   return {
     originScreen: document.getElementById('origin-screen'),
-    originSeed: document.getElementById('origin-seed'),
-    originGrade: document.getElementById('origin-grade'),
+    seedLabel: document.getElementById('origin-seed'),
+    gradeBadge: document.getElementById('origin-grade'),
     chassisTabs: document.getElementById('chassis-tabs'),
     chassisDesc: document.getElementById('origin-chassis-desc'),
     statsGrid: document.getElementById('origin-stats'),
-    traitsList: document.getElementById('origin-traits'),
+    traitList: document.getElementById('origin-traits'),
     btnReroll: document.getElementById('btn-reroll-origin'),
     pactList: document.getElementById('pact-list'),
     btnConfirm: document.getElementById('btn-confirm-origin'),
@@ -24,115 +25,102 @@ function makeEl(tag, className, text = '') {
   return el;
 }
 
-function formatDelta(val, suffix = '') {
-  if (!val) return '';
-  return `${val > 0 ? '+' : ''}${val}${suffix}`;
-}
-
-function renderStatCard(label, valueText, deltaVal, suffix = '') {
-  const card = makeEl('div', 'stat-card');
-  card.appendChild(makeEl('span', 'stat-k', label));
-  const strong = makeEl('strong', 'stat-v', valueText);
-  if (deltaVal) {
-    const delta = makeEl(
-      'span',
-      `stat-delta ${deltaVal > 0 ? 'delta-pos' : 'delta-neg'}`,
-      formatDelta(deltaVal, suffix)
-    );
-    strong.appendChild(delta);
-  }
-  card.appendChild(strong);
-  return card;
-}
-
-function renderTraitCard(title, tag, summary, kindClass) {
-  const card = makeEl('div', `trait-card ${kindClass}`.trim());
-  const head = makeEl('div', 'trait-head');
-  head.appendChild(makeEl('span', 'trait-name', title));
-  head.appendChild(makeEl('span', 'trait-tag', tag));
-  card.appendChild(head);
-  card.appendChild(makeEl('div', 'trait-summary', summary));
-  return card;
-}
-
-export function renderOriginScreen(els, draft, options) {
-  const { rerollsLeft, selectedPactId, onSelectChassis, onSelectPact } = options;
-  const chassis = getChassisById(draft.chassisId);
+export function renderOriginScreen(els, draft, options = {}) {
+  const { rerollsLeft = 0, selectedPactId = null, storyMode = false, onSelectChassis, onSelectPact } = options;
+  const chassis = getChassisById(draft.chassisId) || CHASSIS_LIST[0];
+  const pilot = getPilotCharacter(chassis.id);
 
   els.originScreen.hidden = false;
-  els.originSeed.textContent = `SEED ${draft.seed} · ROLL #${draft.rerollIndex + 1}`;
-  els.originGrade.className = `grade-badge grade-${draft.grade}`;
-  els.originGrade.textContent = `${draft.grade}급 편성`;
+  els.seedLabel.textContent = storyMode ? `스토리 모드 · 주인공 선택` : `SEED ${draft.seed} · A${draft.ascension || 0}`;
+  els.gradeBadge.textContent = `${draft.grade}급`;
+  els.gradeBadge.className = `grade-badge grade-${draft.grade}`;
 
   els.chassisTabs.innerHTML = '';
-  for (const c of CHASSIS_LIST) {
-    const btn = makeEl('button', `chassis-tab ${c.id === draft.chassisId ? 'is-active' : ''}`);
+  for (const ch of CHASSIS_LIST) {
+    const pc = getPilotCharacter(ch.id);
+    const btn = makeEl('button', `chassis-tab ${ch.id === chassis.id ? 'is-active' : ''}`.trim());
     btn.type = 'button';
-    btn.style.setProperty('--tab-accent', c.accent);
-    btn.appendChild(makeEl('span', 'chassis-code', c.code));
-    btn.appendChild(makeEl('span', 'chassis-name', c.name));
-    btn.addEventListener('click', () => onSelectChassis(c.id));
+    btn.appendChild(makeEl('strong', '', `${pc.avatarGlyph} ${pc.pilotName}`));
+    btn.appendChild(makeEl('span', '', ch.name));
+    btn.addEventListener('click', () => {
+      if (typeof onSelectChassis === 'function') onSelectChassis(ch.id);
+    });
     els.chassisTabs.appendChild(btn);
   }
 
   els.chassisDesc.innerHTML = '';
-  const roleLine = makeEl('div');
-  roleLine.appendChild(makeEl('strong', '', `${chassis.name} (${chassis.role})`));
-  const passiveLine = makeEl('div', '', `고유 패시브 [${chassis.passiveName}]: ${chassis.passiveDesc}`);
-  els.chassisDesc.appendChild(roleLine);
-  els.chassisDesc.appendChild(passiveLine);
+  const storyBox = makeEl('div', 'pilot-story-box');
+  const head = makeEl('div', 'pilot-story-head');
+  head.appendChild(makeEl('span', '', `${pilot.avatarGlyph} ${pilot.callsign} — ${pilot.role}`));
+  storyBox.appendChild(head);
+  storyBox.appendChild(makeEl('div', 'pilot-story-quote', pilot.tagline));
+  storyBox.appendChild(makeEl('div', 'pilot-story-bio', pilot.backstory));
+  storyBox.appendChild(makeEl('div', 'pilot-story-bio', `핵심 강점: ${pilot.simpleTrait}`));
+  els.chassisDesc.appendChild(storyBox);
 
-  const s = draft.stats;
-  const d = draft.varianceDelta;
   els.statsGrid.innerHTML = '';
-  els.statsGrid.appendChild(renderStatCard('MAX HP', String(s.maxHp), d.maxHp));
-  els.statsGrid.appendChild(renderStatCard('DASH DMG', String(s.baseDashDamage), d.baseDashDamage));
-  els.statsGrid.appendChild(renderStatCard('BOUNCE', `${s.maxBounces}회`, 0));
-  els.statsGrid.appendChild(renderStatCard('ENERGY', `${s.energyMax} AP`, 0));
-  els.statsGrid.appendChild(renderStatCard('LUCK', s.luck >= 0 ? `+${s.luck}` : String(s.luck), d.luck));
-  els.statsGrid.appendChild(renderStatCard('TIMING', `${s.perfectWindowMs}ms`, d.perfectWindowMs, 'ms'));
+  const statPairs = storyMode
+    ? [
+        ['체력', `${draft.stats.maxHp}`],
+        ['기본 공격', `${draft.stats.baseDashDamage}`],
+        ['행운', draft.stats.luck >= 0 ? `+${draft.stats.luck}` : String(draft.stats.luck)],
+        ['초기 자금', `${draft.stats.credits} CR`],
+      ]
+    : [
+        ['최대 HP', `${draft.stats.maxHp}`],
+        ['돌진 피해', `${draft.stats.baseDashDamage}`],
+        ['도탄 / AP', `${draft.stats.maxBounces}회 / ${draft.stats.energyMax}`],
+        ['행운 / 자금', `${draft.stats.luck >= 0 ? `+${draft.stats.luck}` : draft.stats.luck} / ${draft.stats.credits} CR`],
+      ];
+  for (const [k, v] of statPairs) {
+    const card = makeEl('div', 'stat-card');
+    card.appendChild(makeEl('span', 'stat-k', k));
+    card.appendChild(makeEl('strong', 'stat-v', v));
+    els.statsGrid.appendChild(card);
+  }
 
-  els.traitsList.innerHTML = '';
+  els.traitList.innerHTML = '';
   for (const qId of draft.quirks) {
     const q = getQuirkById(qId);
     if (!q) continue;
-    els.traitsList.appendChild(
-      renderTraitCard(
-        q.name,
-        q.tier === 'rare' ? '희귀 특성' : '일반 특성',
-        q.summary,
-        q.tier === 'rare' ? 'is-rare' : ''
-      )
-    );
+    const item = makeEl('div', 'trait-card is-quirk');
+    item.appendChild(makeEl('strong', '', `특성 · ${q.name}`));
+    item.appendChild(makeEl('span', '', q.summary));
+    els.traitList.appendChild(item);
   }
   const flaw = getFlawById(draft.flawId);
   if (flaw) {
-    els.traitsList.appendChild(renderTraitCard(flaw.name, '초기 결함', flaw.summary, 'is-flaw'));
+    const item = makeEl('div', 'trait-card is-flaw');
+    item.appendChild(makeEl('strong', '', `약점 · ${flaw.name}`));
+    item.appendChild(makeEl('span', '', flaw.summary));
+    els.traitList.appendChild(item);
   }
 
   els.btnReroll.disabled = rerollsLeft <= 0;
-  els.btnReroll.textContent = rerollsLeft > 0 ? `재추첨 (${rerollsLeft}/1)` : '재추첨 완료 (0/1)';
+  els.btnReroll.textContent = rerollsLeft > 0 ? `특성 다시 굴리기 (${rerollsLeft}/1)` : '다시 굴리기 완료';
 
   els.pactList.innerHTML = '';
   for (const pact of draft.pacts) {
-    const selected = pact.id === selectedPactId;
-    const btn = makeEl(
-      'button',
-      `pact-card kind-${pact.kind} ${selected ? 'is-selected' : ''}`.trim()
-    );
+    const isSelected = pact.id === selectedPactId;
+    const btn = makeEl('button', `pact-card kind-${pact.kind} ${isSelected ? 'is-selected' : ''}`.trim());
     btn.type = 'button';
 
-    const head = makeEl('div', 'pact-head');
-    head.appendChild(makeEl('span', 'pact-title', pact.name));
-    const chanceText =
-      pact.kind === 'gambit'
-        ? `${pact.tag} ${Math.round(pact.effectiveChance * 100)}%`
-        : pact.tag;
-    head.appendChild(makeEl('span', 'pact-chance', chanceText));
-
-    btn.appendChild(head);
+    const tagText =
+      pact.kind === 'safe'
+        ? '확정 지원'
+        : pact.kind === 'tradeoff'
+          ? '대가 거래'
+          : `성공 ${Math.round((pact.effectiveChance || pact.baseChance) * 100)}%`;
+    const pHead = makeEl('div', 'pact-head');
+    pHead.appendChild(makeEl('strong', '', pact.name));
+    pHead.appendChild(makeEl('span', 'pact-tag', tagText));
+    btn.appendChild(pHead);
     btn.appendChild(makeEl('div', 'pact-desc', pact.desc));
-    btn.addEventListener('click', () => onSelectPact(pact.id));
+    btn.addEventListener('click', () => {
+      if (typeof onSelectPact === 'function') onSelectPact(pact.id);
+    });
     els.pactList.appendChild(btn);
   }
+
+  els.btnConfirm.textContent = `${pilot.pilotName} 출격 → 서막 이야기 시작`;
 }

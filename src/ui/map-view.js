@@ -1,11 +1,13 @@
 import { resolveBossMutation } from '../core/boss-mutation.js';
 import { MAP_ROWS, NODE_META, getMapNodeById, getSelectableNodeIds } from '../core/map-gen.js';
+import { getChapterGoal } from '../core/narrative.js';
 import { evaluateChronicleProfile } from '../core/story.js';
-import { getChassisById } from '../data/chassis.js';
+import { getCharacter, getPilotCharacter } from '../data/characters.js';
 import { getCurseById } from '../data/curses.js';
 import { getSectorTheme } from '../data/enemies.js';
 import { getFlawById, getQuirkById } from '../data/origin-pool.js';
 import { getRelicById } from '../data/relics.js';
+import { getMapChatter } from '../data/story-epilogues.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const COL_X_PCT = [19, 50, 81];
@@ -15,6 +17,7 @@ export function getMapElements() {
     screen: document.getElementById('map-screen'),
     sectorPill: document.getElementById('map-sector-pill'),
     seedLabel: document.getElementById('map-seed-label'),
+    storyCard: document.getElementById('map-story-card'),
     sectorTheme: document.getElementById('map-sector-theme'),
     hp: document.getElementById('map-hp'),
     credits: document.getElementById('map-credits'),
@@ -50,6 +53,46 @@ function addChip(container, text, cls = '', tooltip = '') {
   container.appendChild(el);
 }
 
+function renderStoryCard(container, run) {
+  const chapter = getChapterGoal(run);
+  const chatter = getMapChatter(run);
+  const speaker = getCharacter(chatter.speaker);
+  container.innerHTML = '';
+
+  const head = document.createElement('div');
+  head.className = 'map-chapter-head';
+  const titleEl = document.createElement('strong');
+  titleEl.className = 'map-chapter-title';
+  titleEl.textContent = chapter.actLabel;
+  head.appendChild(titleEl);
+  container.appendChild(head);
+
+  const goalEl = document.createElement('div');
+  goalEl.className = 'map-chapter-goal';
+  goalEl.textContent = chapter.goal;
+  container.appendChild(goalEl);
+
+  const row = document.createElement('div');
+  row.className = 'map-chatter-row';
+  const glyph = document.createElement('span');
+  glyph.className = 'chatter-glyph';
+  glyph.textContent = speaker.avatarGlyph;
+  glyph.style.setProperty('--char-accent', speaker.accent);
+
+  const textWrap = document.createElement('div');
+  textWrap.className = 'chatter-text';
+  const nameEl = document.createElement('span');
+  nameEl.className = 'chatter-name';
+  nameEl.style.color = speaker.accent;
+  nameEl.textContent = `${speaker.pilotName}:`;
+  textWrap.appendChild(nameEl);
+  textWrap.appendChild(document.createTextNode(`"${chatter.text}"`));
+
+  row.appendChild(glyph);
+  row.appendChild(textWrap);
+  container.appendChild(row);
+}
+
 function renderChronicleStatus(container, run) {
   const profile = evaluateChronicleProfile(run);
   const mutation = resolveBossMutation(run, run.sector);
@@ -59,19 +102,21 @@ function renderChronicleStatus(container, run) {
   head.className = 'chronicle-head';
   const routeEl = document.createElement('strong');
   routeEl.className = `route-tone-${profile.route.tone}`;
-  routeEl.textContent = profile.route.title;
+  routeEl.textContent = `이야기 항로: ${profile.route.title}`;
   const tierEl = document.createElement('span');
   tierEl.className = 'chronicle-tier';
-  tierEl.textContent = `${profile.tierLabel} · 완료 ${profile.completedChains.length}/10`;
+  tierEl.textContent = `연쇄 사건 ${profile.completedChains.length}/10`;
   head.appendChild(routeEl);
   head.appendChild(tierEl);
   container.appendChild(head);
 
-  const mutEl = document.createElement('div');
-  mutEl.className = 'chronicle-tier';
-  const flagSuffix = mutation.flagNotes.length > 0 ? ` · 플래그 ${mutation.flagNotes.length}건` : '';
-  mutEl.textContent = `보스 변이 예고: [${mutation.badge}] ${mutation.name}${flagSuffix}`;
-  container.appendChild(mutEl);
+  if (!run.storyMode) {
+    const mutEl = document.createElement('div');
+    mutEl.className = 'chronicle-tier';
+    const flagSuffix = mutation.flagNotes.length > 0 ? ` · 플래그 ${mutation.flagNotes.length}건` : '';
+    mutEl.textContent = `보스 변이 예고: [${mutation.badge}] ${mutation.name}${flagSuffix}`;
+    container.appendChild(mutEl);
+  }
 
   if (profile.activeChains.length > 0) {
     const strip = document.createElement('div');
@@ -79,7 +124,7 @@ function renderChronicleStatus(container, run) {
     for (const c of profile.activeChains) {
       addChip(
         strip,
-        `추적 중: ${c.name} (${c.branch === 'success' ? '성공' : '불행'})`,
+        `진행 중 이야기: ${c.name}`,
         c.branch === 'success' ? 'is-relic' : 'is-curse'
       );
     }
@@ -89,14 +134,18 @@ function renderChronicleStatus(container, run) {
 
 export function renderMapScreen(els, run, onSelectNode) {
   const theme = getSectorTheme(run.sector);
+  const pilot = getPilotCharacter(run.pilot.chassisId);
   els.screen.hidden = false;
-  const ascPrefix = run.ascension > 0 ? `A${run.ascension} · ` : '';
+
+  const modeTag = run.storyMode ? '스토리 · ' : run.ascension > 0 ? `A${run.ascension} · ` : '';
   const sectorLabel = run.endless
-    ? `${ascPrefix}ENDLESS D${run.endlessDepth} (S${run.sector}) · F${run.floor}/${MAP_ROWS}`
-    : `${ascPrefix}SECTOR ${run.sector}/${run.maxSectors} · FLOOR ${run.floor}/${MAP_ROWS}`;
+    ? `${modeTag}무한 심연 D${run.endlessDepth} · ${run.floor}/${MAP_ROWS}층`
+    : `${modeTag}제${run.sector}막 · ${run.floor}/${MAP_ROWS}층`;
   els.sectorPill.textContent = sectorLabel;
-  els.seedLabel.textContent = `SEED ${run.seed}`;
-  els.sectorTheme.textContent = `${theme.name} // 지형 기믹: ${theme.hazardName} — ${theme.gimmickDesc}`;
+  els.seedLabel.textContent = run.storyMode ? pilot.pilotName : `SEED ${run.seed}`;
+
+  renderStoryCard(els.storyCard, run);
+  els.sectorTheme.textContent = `${theme.name} // 전장 지형: ${theme.hazardName}`;
   els.sectorTheme.style.setProperty('--sector-accent', theme.accent);
 
   els.hp.textContent = `${run.pilot.hp}/${run.pilot.maxHp}`;
@@ -104,20 +153,9 @@ export function renderMapScreen(els, run, onSelectNode) {
   els.luck.textContent = run.pilot.luck >= 0 ? `+${run.pilot.luck}` : String(run.pilot.luck);
   els.deckCount.textContent = `${run.deck.length}장`;
 
-  const ch = getChassisById(run.pilot.chassisId);
-  els.pilotLine.textContent = ch
-    ? `${ch.name}(${run.pilot.originGrade || '-'}급) · 돌진 ${run.pilot.baseDashDamage} · 도탄 ${run.pilot.maxBounces}회 · 에너지 ${run.pilot.energyMax}AP`
-    : '기체 미편성';
+  els.pilotLine.textContent = `${pilot.avatarGlyph} ${pilot.callsign} · 기본 돌진 ${run.pilot.baseDashDamage} · 유물 ${run.relics.length}종`;
 
   els.badges.innerHTML = '';
-  for (const qId of run.pilot.quirks) {
-    const q = getQuirkById(qId);
-    if (q) addChip(els.badges, q.name, '', q.summary);
-  }
-  if (run.pilot.flaw) {
-    const f = getFlawById(run.pilot.flaw);
-    if (f) addChip(els.badges, `결함:${f.name}`, 'is-curse', f.summary);
-  }
   for (const rId of run.relics) {
     const r = getRelicById(rId);
     addChip(els.badges, `유물:${r ? r.name : rId}`, 'is-relic', r ? r.summary : '');
@@ -125,6 +163,16 @@ export function renderMapScreen(els, run, onSelectNode) {
   for (const cId of run.curses) {
     const c = getCurseById(cId);
     addChip(els.badges, `저주:${c ? c.name : cId}`, 'is-curse', c ? c.summary : '');
+  }
+  if (!run.storyMode) {
+    for (const qId of run.pilot.quirks) {
+      const q = getQuirkById(qId);
+      if (q) addChip(els.badges, q.name, '', q.summary);
+    }
+    if (run.pilot.flaw) {
+      const f = getFlawById(run.pilot.flaw);
+      if (f) addChip(els.badges, `약점:${f.name}`, 'is-curse', f.summary);
+    }
   }
 
   els.alignOrder.textContent = `질서 ${run.alignment.order}`;

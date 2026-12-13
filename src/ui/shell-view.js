@@ -1,12 +1,15 @@
 import { getCodexProgress } from '../core/codex.js';
 import { MAX_ASCENSION, getAscensionProfile } from '../core/endgame.js';
 import { PHASES } from '../core/run-state.js';
-import { getChassisById } from '../data/chassis.js';
+import { getPilotCharacter } from '../data/characters.js';
 
 export function getShellElements() {
   return {
     pwaBanner: document.getElementById('pwa-banner'),
     titleScreen: document.getElementById('title-screen'),
+    btnModeStory: document.getElementById('btn-mode-story'),
+    btnModeTactical: document.getElementById('btn-mode-tactical'),
+    modeHint: document.getElementById('mode-hint'),
     seedInput: document.getElementById('seed-input'),
     btnRandomSeed: document.getElementById('btn-random-seed'),
     btnAscPrev: document.getElementById('btn-asc-prev'),
@@ -43,12 +46,19 @@ export function showTitleToast(els, message) {
 }
 
 export function renderTitleScreen(els, savedRun, seedValue, options = {}) {
-  const { ascension = 0, meta = null, codex = null, muted = false } = options;
+  const { ascension = 0, meta = null, codex = null, muted = false, storyMode = true } = options;
   els.titleScreen.hidden = false;
 
   if (seedValue) {
     els.seedInput.value = seedValue;
   }
+
+  els.btnModeStory.classList.toggle('is-active', storyMode);
+  els.btnModeTactical.classList.toggle('is-active', !storyMode);
+  els.modeHint.textContent = storyMode
+    ? '스토리 모드: 3막 메인 시나리오 · 타이밍 부담 없음 · 적 체력 완화 & 매 턴 자동 방어 +3'
+    : '전술 모드: 3막 메인 시나리오 + 원탭 타이밍 & 승천(A0~A5) 하드코어 전략 밸런스';
+  els.btnNewRun.textContent = storyMode ? '📖 새 이야기 시작하기' : '⚔ 전술 런 출격하기';
 
   const asc = getAscensionProfile(ascension);
   els.ascensionBadge.textContent = `${asc.code} · ${asc.name}`;
@@ -63,7 +73,7 @@ export function renderTitleScreen(els, savedRun, seedValue, options = {}) {
   if (meta && (meta.runsCleared > 0 || meta.bestEndlessDepth > 0)) {
     const ascCleared = meta.highestAscensionCleared >= 0 ? `A${meta.highestAscensionCleared}` : '-';
     els.metaStrip.hidden = false;
-    els.metaStrip.textContent = `클리어 ${meta.runsCleared}회 · 최고 승천 ${ascCleared} · 무한 심연 DEPTH ${meta.bestEndlessDepth}`;
+    els.metaStrip.textContent = `엔딩 클리어 ${meta.runsCleared}회 · 최고 승천 ${ascCleared} · 무한 심연 DEPTH ${meta.bestEndlessDepth}`;
   } else {
     els.metaStrip.hidden = true;
   }
@@ -75,13 +85,13 @@ export function renderTitleScreen(els, savedRun, seedValue, options = {}) {
     savedRun.phase !== PHASES.TITLE;
 
   if (resumable) {
-    const ch = getChassisById(savedRun.pilot.chassisId);
-    const chLabel = ch ? `${ch.name}(${savedRun.pilot.originGrade || '-'})` : '편성 대기';
-    const ascTag = savedRun.ascension ? `A${savedRun.ascension} · ` : '';
+    const pilot = savedRun.pilot.chassisId ? getPilotCharacter(savedRun.pilot.chassisId) : null;
+    const chLabel = pilot ? pilot.callsign : '주인공 선택 대기';
+    const modeTag = savedRun.storyMode ? '스토리 · ' : savedRun.ascension ? `A${savedRun.ascension} · ` : '';
     const depthTag = savedRun.endless ? `심연 D${savedRun.endlessDepth} · ` : '';
     els.btnResumeRun.hidden = false;
     els.resumeMeta.hidden = false;
-    els.resumeMeta.textContent = `저장됨 · ${ascTag}${depthTag}${savedRun.seed} · ${chLabel} · S${savedRun.sector}-${savedRun.floor}`;
+    els.resumeMeta.textContent = `저장됨 · ${modeTag}${depthTag}${chLabel} · 제${savedRun.sector}막 ${savedRun.floor}층`;
   } else {
     els.btnResumeRun.hidden = true;
     els.resumeMeta.hidden = true;

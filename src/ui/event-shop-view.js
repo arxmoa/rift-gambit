@@ -2,6 +2,7 @@ import { buildCardTooltip } from '../battle/tooltips.js';
 import { canSelectEventChoice, computeEventOdds } from '../core/gambit.js';
 import { MIN_DECK_SIZE } from '../core/rewards.js';
 import { getCardById } from '../data/cards.js';
+import { getPilotCharacter } from '../data/characters.js';
 import { getCurseById } from '../data/curses.js';
 import { getRelicById } from '../data/relics.js';
 
@@ -28,20 +29,27 @@ function makeChoiceCard({ name, tag, desc, subNote = '', tooltip = '', tone = ''
 }
 
 export function renderEventView(els, run, event, onSelectChoice) {
+  const pilot = getPilotCharacter(run.pilot?.chassisId);
   els.screen.hidden = false;
   if (event.chainId && event.stage === 2) {
-    const branchText = event.branch === 'success' ? '이전 [성공] 분기 후속' : '이전 [불행] 분기 후속';
-    els.eyebrow.textContent = `CHRONICLE SEQUEL // ${branchText}`;
+    const branchText = event.branch === 'success' ? '이전 [성공] 분기 후속 이야기' : '이전 [불행] 분기 후속 이야기';
+    els.eyebrow.textContent = `연쇄 이야기 제2장 // ${branchText}`;
   } else if (event.chainId && event.stage === 1) {
-    els.eyebrow.textContent = `CHRONICLE PRELUDE // 연쇄 사건 발단`;
+    els.eyebrow.textContent = `연쇄 이야기 발단 // 제${run.sector}막`;
   } else {
-    els.eyebrow.textContent = `SECTOR ${run.sector}-${run.floor} // GAMBIT SIGNAL`;
+    els.eyebrow.textContent = `제${run.sector}막 ${run.floor}층 // 미지의 조우`;
   }
 
   els.title.textContent = event.title;
-  els.subtitle.textContent = `${event.prompt} (체력 ${run.pilot.hp}/${run.pilot.maxHp} · ${run.economy.credits} CR · 행운 ${run.pilot.luck >= 0 ? `+${run.pilot.luck}` : run.pilot.luck})`;
+  els.subtitle.textContent = event.prompt;
 
   els.body.innerHTML = '';
+  const reaction =
+    event.chainId && event.stage === 2
+      ? `◈ 노바: "지난번 선택의 여파가 여기까지 이어졌습니다, ${pilot.pilotName}. 이번 결말이 항해 기록에 남습니다."`
+      : `${pilot.avatarGlyph} ${pilot.pilotName}: "잠깐, 흥미로운 반응이 잡혔어. 어떻게 대응할지 정해보자." (체력 ${run.pilot.hp}/${run.pilot.maxHp} · ${run.economy.credits} CR)`;
+  els.body.appendChild(makeEl('div', 'event-reaction', reaction));
+
   for (const choice of event.choices) {
     const check = canSelectEventChoice(run, choice);
     let tag = '확정 100%';
@@ -58,7 +66,7 @@ export function renderEventView(els, run, event, onSelectChoice) {
         subNote = `확률 보정: ${odds.hookLogs.join(', ')}`;
       }
     } else if (choice.kind === 'tradeoff') {
-      tag = '거래 / 리스크';
+      tag = '거래 / 대가';
       tone = 'tone-amber';
     }
 
@@ -80,7 +88,7 @@ export function renderEventView(els, run, event, onSelectChoice) {
 
 export function renderEventOutcomeView(els, outcome, onContinue) {
   els.screen.hidden = false;
-  els.eyebrow.textContent = `EVENT RESULT // ${outcome.eventTitle}`;
+  els.eyebrow.textContent = `이야기 결과 // ${outcome.eventTitle}`;
   els.title.textContent = outcome.tierTitle;
   els.subtitle.textContent = outcome.text;
 
@@ -95,14 +103,10 @@ export function renderEventOutcomeView(els, outcome, onContinue) {
 
   if (outcome.flagLabels && outcome.flagLabels.length > 0) {
     const suffix = outcome.storyOpened
-      ? ' — 이후 ? 노드에서 분기 후속 사건이 등장합니다.'
+      ? ' — 이후 [?] 노드에서 후속 이야기가 이어집니다.'
       : '';
     els.body.appendChild(
-      makeEl(
-        'div',
-        'story-flag-banner',
-        `크로니클 기록: [${outcome.flagLabels.join(', ')}]${suffix}`
-      )
+      makeEl('div', 'story-flag-banner', `크로니클 기록: [${outcome.flagLabels.join(', ')}]${suffix}`)
     );
   }
 
@@ -110,11 +114,7 @@ export function renderEventOutcomeView(els, outcome, onContinue) {
     const sPct = Math.round(outcome.odds.successChance * 100);
     const cPct = Math.round(outcome.odds.critChance * 100);
     els.body.appendChild(
-      makeEl(
-        'div',
-        'choice-desc',
-        `판정 확률: 성공 ${sPct}% (대성공 ${cPct}%) · 불행 ${100 - sPct}%`
-      )
+      makeEl('div', 'choice-desc', `판정 확률: 성공 ${sPct}% (대성공 ${cPct}%) · 불행 ${100 - sPct}%`)
     );
   }
 
@@ -122,7 +122,7 @@ export function renderEventOutcomeView(els, outcome, onContinue) {
   const btn = makeEl(
     'button',
     'btn btn-primary',
-    outcome.triggerBattle ? '강제 교전 돌입!' : '분기 맵으로 계속'
+    outcome.triggerBattle ? '강제 교전 돌입!' : '항해 맵으로 계속'
   );
   btn.type = 'button';
   btn.addEventListener('click', onContinue);
@@ -132,7 +132,7 @@ export function renderEventOutcomeView(els, outcome, onContinue) {
 export function renderShopView(els, run, session, handlers) {
   const { inventory, boughtKeys, showPurgeDeck } = session;
   els.screen.hidden = false;
-  els.eyebrow.textContent = `SECTOR ${run.sector}-${run.floor} // BLACK MARKET`;
+  els.eyebrow.textContent = `제${run.sector}막 ${run.floor}층 // 암시장 보급소`;
   els.title.textContent = '암시장 상점';
   els.subtitle.textContent = `보유 크레딧 ${run.economy.credits} CR · 체력 ${run.pilot.hp}/${run.pilot.maxHp} · 저주 ${run.curses.length}개`;
 
@@ -196,7 +196,7 @@ export function renderShopView(els, run, session, handlers) {
         name: sold ? `${card.name} (구매 완료)` : `${card.name} (${card.cost} AP · ${tip.badge})`,
         tag: `${item.price} CR`,
         desc: card.desc,
-        subNote: card.perfectDesc ? `★ 타이밍 보너스: ${card.perfectDesc}` : '',
+        subNote: !run.storyMode && card.perfectDesc ? `★ 타이밍 보너스: ${card.perfectDesc}` : '',
         tooltip: tip.titleAttr,
         tone: 'tone-amber',
         disabled: sold || run.economy.credits < item.price,
