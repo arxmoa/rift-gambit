@@ -1,8 +1,9 @@
+import { resolveBossMutation } from '../core/boss-mutation.js';
 import { collectRunHookSources } from '../core/hook-sources.js';
 import { createRng } from '../core/rng.js';
 import { getCardById } from '../data/cards.js';
 import { getChassisById } from '../data/chassis.js';
-import { getEnemyArchetype, pickEncounterForNode } from '../data/enemies.js';
+import { getEnemyArchetype, getHazardSpec, getSectorTheme, pickEncounterForNode } from '../data/enemies.js';
 import { applyStrikePerfectBonus, fireAimShotCard, playInstantCard } from './card-actions.js';
 import {
   TURN_DRAW_COUNT,
@@ -20,7 +21,7 @@ import {
   planEnemyIntents,
 } from './enemy-turn.js';
 import { addPopup, addRing, createFxState, logBattle, tickFx } from './fx.js';
-import { ARENA, PHYSICS, clamp, getBarrelSpec, stepKineticPhysics } from './physics.js';
+import { ARENA, PHYSICS, clamp, stepKineticPhysics } from './physics.js';
 import { PHYSICS_HOOKS, applyBattleOutcomeToRun, finalizeActiveAction } from './resolver.js';
 import {
   TIMING_SLOW_SCALE,
@@ -41,25 +42,31 @@ export const BATTLE_PHASES = Object.freeze({
 });
 
 export function createBattleState(run, options = {}) {
+  const sector = run.sector || 1;
   const nodeType = options.nodeType || run.activeNodeType || 'battle';
   const encounter = pickEncounterForNode(
     nodeType,
-    run.sector || 1,
+    sector,
     run.floor || 0,
     Number.isInteger(options.encounterIndex) ? options.encounterIndex : null
   );
-  const sectorScale = 1 + Math.max(0, (run.sector || 1) - 1) * 0.25;
-  const rng = createRng(run.seed, `battle:s${run.sector}:f${run.floor}:${encounter.id}`);
+  const sectorTheme = getSectorTheme(sector);
+  const bossMutation = nodeType === 'boss' ? resolveBossMutation(run, sector) : null;
+  const sectorScale = 1 + Math.max(0, sector - 1) * 0.16;
+  const rng = createRng(run.seed, `battle:s${sector}:f${run.floor}:${encounter.id}`);
   const chassis = getChassisById(run.pilot.chassisId) || getChassisById('ronin');
   const cardIds = run.deck && run.deck.length ? run.deck : chassis.starterDeck;
   const deck = createDeckState(cardIds, rng.fork('deck'));
 
   const enemies = encounter.enemies.map((spec, i) => {
     const arch = getEnemyArchetype(spec.archetype);
-    const scaledHp = Math.round(arch.maxHp * sectorScale);
+    const isBossUnit = arch.tier === 'boss';
+    const hpMult = isBossUnit && bossMutation ? bossMutation.hpMult : 1;
+    const scaledHp = Math.max(12, Math.round(arch.maxHp * sectorScale * hpMult));
     return {
       id: `e-${i + 1}`,
       archetype: arch.id,
+      tier: arch.tier || 'normal',
       name: arch.name,
       shape: arch.shape,
       x: spec.x,
@@ -71,7 +78,10 @@ export function createBattleState(run, options = {}) {
       color: arch.color,
       hp: scaledHp,
       maxHp: scaledHp,
-      shield: 0,
+      shield: isBossUnit && bossMutation ? bossMutation.startShield : 0,
+      attackBonus: isBossUnit && bossMutation ? bossMutation.attackBonus : 0,
+      intentCycle: isBossUnit && bossMutation && bossMutation.intentCycle ? bossMutation.intentCycle : null,
+      openingGuard: Boolean(isBossUnit && bossMutation && bossMutation.openingGuard),
       mark: 0,
       vulnerable: 0,
       hitFlash: 0,
@@ -80,19 +90,28 @@ export function createBattleState(run, options = {}) {
     };
   });
 
-  const hazards = encounter.hazards.map((spec, i) => ({
+  const hazardSpecs = [...encounter.hazards];
+  if (bossMutation && bossMutation.extraHazard) hazardSpecs.push(bossMutation.extraHazard);
+  const hazards = hazardSpecs.map((spec, i) => ({
     id: `h-${i + 1}`,
-    ...getBarrelSpec(),
+    ...getHazardSpec(spec.type),
     x: spec.x,
     y: spec.y,
     alive: true,
+    pulsedThisDash: false,
   }));
+
+  const bonusCr = bossMutation ? bossMutation.bonusCredits : 0;
+  const baseCredits = Math.round(encounter.creditsReward * (1 + Math.max(0, sector - 1) * 0.1)) + bonusCr;
 
   const state = {
     encounterId: encounter.id,
     encounterName: encounter.name,
     nodeType,
-    creditsReward: Math.round(encounter.creditsReward * (1 + Math.max(0, (run.sector || 1) - 1) * 0.15)),
+    sector,
+    sectorTheme,
+    bossMutation,
+    creditsReward: baseCredits,
     phase: BATTLE_PHASES.PLAYER_TURN,
     turn: 1,
     rng,
@@ -116,10 +135,10 @@ export function createBattleState(run, options = {}) {
       radius: 14,
       hp: run.pilot.hp,
       maxHp: run.pilot.maxHp,
-      shield: 0,
-      energy: run.pilot.energyMax,
+      shield: bossMutation ? bossMutation.playerStartShield : 0,
+      energy: run.pilot.energyMax + (bossMutation ? bossMutation.playerStartEnergy : 0),
       energyMax: run.pilot.energyMax,
-      baseDashDamage: run.pilot.baseDashDamage || 10,
+      baseDashDamage: (run.pilot.baseDashDamage || 10) + (bossMutation ? bossMutation.playerDashBonus : 0),
       maxBounces: run.pilot.maxBounces || 1,
       dashTimer: 0,
       bouncesLeft: 0,
@@ -132,8 +151,21 @@ export function createBattleState(run, options = {}) {
     hazards,
     pairCooldowns: new Map(),
     fx: createFxState(),
-    metrics: { bankShots: 0, wallSlams: 0, chainHits: 0, barrelsDetonated: 0, totalDamageDealt: 0, perfectTimings: 0 },
-    logs: [`[${encounter.name}] 교전 개시! 카드를 선택하고 조준하거나 즉시 사용하세요.`],
+    metrics: {
+      bankShots: 0,
+      wallSlams: 0,
+      chainHits: 0,
+      barrelsDetonated: 0,
+      bumperHits: 0,
+      gravityPulses: 0,
+      totalDamageDealt: 0,
+      perfectTimings: 0,
+    },
+    logs: [
+      bossMutation && bossMutation.id !== 'standard'
+        ? `[${encounter.name}] 보스 변이 발동: ${bossMutation.name}!`
+        : `[${encounter.name}] ${sectorTheme.name} 교전 개시 (${sectorTheme.hazardName})`,
+    ],
   };
 
   const extraDraw = applyTurnStartHooks(state);
@@ -199,6 +231,7 @@ export function launchSlingshotDash(state, dirX, dirY, power, explicitCardUid = 
     p.bouncesLeft = p.maxBounces;
   }
 
+  for (const h of state.hazards) h.pulsedThisDash = false;
   const len = Math.hypot(dirX, dirY) || 1;
   const speed = PHYSICS.dashSpeedBase + clamp(power, 0, 1) * PHYSICS.dashSpeedScale;
   p.energy -= cost;

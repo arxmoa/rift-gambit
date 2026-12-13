@@ -1,6 +1,99 @@
 import { ARENA } from './physics.js';
 import { isInsideSweetSpot } from './timing.js';
 
+function drawPoly(ctx, sides, radius) {
+  ctx.beginPath();
+  for (let i = 0; i < sides; i += 1) {
+    const a = (Math.PI * 2 * i) / sides - Math.PI * 0.5;
+    const x = Math.cos(a) * radius;
+    const y = Math.sin(a) * radius;
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.closePath();
+}
+
+export function drawHazards(ctx, hazards, timeSec = 0) {
+  for (const h of hazards) {
+    if (!h.alive) continue;
+    ctx.save();
+    ctx.translate(h.x, h.y);
+
+    if (h.type === 'bumper') {
+      ctx.fillStyle = 'rgba(34, 211, 238, 0.16)';
+      ctx.beginPath();
+      ctx.arc(0, 0, h.radius + 5, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = '#67e8f9';
+      ctx.lineWidth = 2.4;
+      ctx.fillStyle = '#0e293d';
+      ctx.beginPath();
+      ctx.arc(0, 0, h.radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.rotate(timeSec * 0.8);
+      ctx.fillStyle = '#fde047';
+      drawPoly(ctx, 4, h.radius * 0.48);
+      ctx.fill();
+      ctx.restore();
+      continue;
+    }
+
+    if (h.type === 'gravity-core') {
+      const pullR = h.pullRadius || 118;
+      ctx.strokeStyle = 'rgba(167, 139, 250, 0.2)';
+      ctx.lineWidth = 1.2;
+      ctx.setLineDash([5, 6]);
+      ctx.beginPath();
+      ctx.arc(0, 0, pullR, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.fillStyle = 'rgba(167, 139, 250, 0.22)';
+      ctx.beginPath();
+      ctx.arc(0, 0, h.radius + 6, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = '#c084fc';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.arc(0, 0, h.radius, timeSec * 2.4, timeSec * 2.4 + Math.PI * 1.45);
+      ctx.stroke();
+
+      ctx.fillStyle = '#1e1038';
+      ctx.beginPath();
+      ctx.arc(0, 0, h.radius * 0.68, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#e9d5ff';
+      ctx.beginPath();
+      ctx.arc(0, 0, 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      continue;
+    }
+
+    // Default: barrel
+    ctx.fillStyle = 'rgba(251, 146, 60, 0.18)';
+    ctx.beginPath();
+    ctx.arc(0, 0, h.radius + 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = h.color;
+    drawPoly(ctx, 8, h.radius);
+    ctx.fill();
+    ctx.strokeStyle = '#fef3c7';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.fillStyle = '#070a12';
+    ctx.font = '900 11px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('!', 0, 0.5);
+    ctx.restore();
+  }
+}
+
 export function drawTimingPrompt(ctx, timing) {
   if (!timing || timing.resolved) return;
   const maxR = 68;

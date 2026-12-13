@@ -1,4 +1,5 @@
-import { HAZARD_SPECS } from '../data/enemies.js';
+import { HAZARD_SPECS, getHazardSpec } from '../data/enemies.js';
+import { stepEnemyHazardInteractions, stepPlayerHazardInteractions } from './hazards.js';
 
 export const ARENA = Object.freeze({
   width: 360,
@@ -186,13 +187,7 @@ export function stepKineticPhysics(state, dt, hooks) {
       }
     }
 
-    for (const h of state.hazards) {
-      if (!h.alive) continue;
-      const r = reach + h.radius;
-      if (distToSegmentSq(h.x, h.y, prevX, prevY, p.x, p.y) <= r * r) {
-        hooks.onHazardTrigger(state, h);
-      }
-    }
+    stepPlayerHazardInteractions(state, prevX, prevY, reach, distToSegmentSq, hooks);
 
     if (p.dashTimer <= 0) {
       p.vx *= 0.2;
@@ -204,10 +199,7 @@ export function stepKineticPhysics(state, dt, hooks) {
     const damp = Math.pow(PHYSICS.playerDamping, dt);
     p.vx *= damp;
     p.vy *= damp;
-    if (Math.hypot(p.vx, p.vy) < PHYSICS.stopSpeed) {
-      p.vx = 0;
-      p.vy = 0;
-    }
+    if (Math.hypot(p.vx, p.vy) < PHYSICS.stopSpeed) { p.vx = 0; p.vy = 0; }
   }
 
   for (const e of state.enemies) {
@@ -231,20 +223,12 @@ export function stepKineticPhysics(state, dt, hooks) {
       hooks.onEnemyWallSlam(state, e, speedBefore);
     }
 
+    stepEnemyHazardInteractions(state, e, speedBefore, dt, hooks);
+
     const damp = Math.pow(PHYSICS.enemyDamping, dt);
     e.vx *= damp;
     e.vy *= damp;
-    if (Math.hypot(e.vx, e.vy) < PHYSICS.stopSpeed) {
-      e.vx = 0;
-      e.vy = 0;
-    }
-
-    for (const h of state.hazards) {
-      if (!h.alive) continue;
-      if (Math.hypot(e.x - h.x, e.y - h.y) <= e.radius + h.radius && speedBefore >= 75) {
-        hooks.onHazardTrigger(state, h);
-      }
-    }
+    if (Math.hypot(e.vx, e.vy) < PHYSICS.stopSpeed) { e.vx = 0; e.vy = 0; }
   }
 
   for (let i = 0; i < state.enemies.length; i += 1) {
@@ -286,12 +270,12 @@ export function stepKineticPhysics(state, dt, hooks) {
   }
 
   const playerMoving = p.dashTimer > 0 || Math.hypot(p.vx, p.vy) >= PHYSICS.stopSpeed;
-  const enemiesMoving = state.enemies.some(
-    (e) => e.hp > 0 && Math.hypot(e.vx, e.vy) >= PHYSICS.stopSpeed
-  );
+  const enemiesMoving = state.enemies.some((e) => e.hp > 0 && Math.hypot(e.vx, e.vy) >= PHYSICS.stopSpeed);
   return playerMoving || enemiesMoving;
 }
 
 export function getBarrelSpec() {
   return HAZARD_SPECS.barrel;
 }
+
+export { getHazardSpec };

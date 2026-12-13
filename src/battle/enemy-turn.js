@@ -5,6 +5,8 @@ import { TURN_DRAW_COUNT, discardHand, drawCards, pickFirstActionCardUid } from 
 import { addPopup, addRing, logBattle } from './fx.js';
 import { ARENA, clamp } from './physics.js';
 
+const NON_ATTACK_INTENTS = new Set(['guard', 'shield-all']);
+
 export function createTurnFlags() {
   return {
     voltPassiveUsed: false,
@@ -40,24 +42,35 @@ export function planEnemyIntents(state) {
   for (const e of state.enemies) {
     if (e.hp <= 0) continue;
     const arch = getEnemyArchetype(e.archetype);
-    const kind = arch.intentCycle[(state.turn - 1 + e.cycleOffset) % arch.intentCycle.length];
+    const cycle = e.intentCycle || arch.intentCycle;
+    let kind = cycle[(state.turn - 1 + e.cycleOffset) % cycle.length];
+    if (state.turn === 1 && e.openingGuard) kind = 'guard';
+
     const ang = Math.atan2(p.y - e.y, p.x - e.x);
+    const atk = arch.attackDamage + (e.attackBonus || 0);
 
     if (kind === 'guard') {
       e.intent = { kind: 'guard', value: arch.guardGain, label: `방어 +${arch.guardGain}`, angle: ang };
+    } else if (kind === 'shield-all') {
+      const val = Math.max(4, Math.round(arch.guardGain * 0.85));
+      e.intent = { kind: 'shield-all', value: val, label: `전원방벽 +${val}`, angle: ang };
     } else if (kind === 'reposition') {
-      const dmg = Math.max(4, arch.attackDamage - 2);
+      const dmg = Math.max(4, atk - 2);
       e.intent = { kind: 'reposition', value: dmg, label: `기동 ${dmg}`, angle: ang };
+    } else if (kind === 'drain') {
+      e.intent = { kind: 'drain', value: atk, label: `흡수 ${atk}`, angle: ang };
+    } else if (kind === 'rift-pulse') {
+      e.intent = { kind: 'rift-pulse', value: atk, label: `심연파동 ${atk}`, angle: ang };
     } else {
       const name = kind === 'snipe' ? '저격' : kind === 'slam' ? '강타' : '돌격';
-      e.intent = { kind, value: arch.attackDamage, label: `${name} ${arch.attackDamage}`, angle: ang };
+      e.intent = { kind, value: atk, label: `${name} ${atk}`, angle: ang };
     }
   }
 }
 
 export function getIncomingAttackTotal(state) {
   return state.enemies.reduce(
-    (sum, e) => (e.hp > 0 && e.intent && e.intent.kind !== 'guard' ? sum + e.intent.value : sum),
+    (sum, e) => (e.hp > 0 && e.intent && !NON_ATTACK_INTENTS.has(e.intent.kind) ? sum + e.intent.value : sum),
     0
   );
 }
@@ -83,16 +96,27 @@ export function finishEnemyTurn(state, justGuard = false) {
     const dx = p.x - e.x;
     const dy = p.y - e.y;
     const dist = Math.hypot(dx, dy) || 1;
+
     if (e.intent.kind === 'guard') {
       e.shield += e.intent.value;
       addRing(state, e.x, e.y, 34, '#a78bfa', 2.5);
       continue;
     }
+    if (e.intent.kind === 'shield-all') {
+      addRing(state, e.x, e.y, 82, '#38bdf8', 3);
+      for (const ally of state.enemies) {
+        if (ally.hp > 0) ally.shield += e.intent.value;
+      }
+      addPopup(state, e.x, e.y - 20, `전원방어 +${e.intent.value}`, '#38bdf8', 12);
+      continue;
+    }
+
     const step = Math.min(arch.moveRange, Math.max(0, dist - (e.radius + p.radius + 18)));
-    if (e.intent.kind !== 'snipe') {
+    if (e.intent.kind !== 'snipe' && e.intent.kind !== 'drain' && e.intent.kind !== 'rift-pulse') {
       e.x = clamp(e.x + (dx / dist) * step, ARENA.pad + e.radius, ARENA.width - ARENA.pad - e.radius);
       e.y = clamp(e.y + (dy / dist) * step, ARENA.pad + e.radius, ARENA.height - ARENA.pad - e.radius);
     }
+
     let dmg = e.intent.value;
     if (reductionPool > 0) {
       const cut = Math.min(reductionPool, dmg);
@@ -113,8 +137,25 @@ export function finishEnemyTurn(state, justGuard = false) {
       p.hitFlash = 0.25;
       state.fx.shake = Math.max(state.fx.shake, 10);
       addPopup(state, p.x, p.y - 18, `-${dmg}`, '#fb7185', 14);
+      if (e.intent.kind === 'drain') {
+        const heal = Math.max(3, Math.ceil(dmg * 0.5));
+        e.hp = Math.min(e.maxHp, e.hp + heal);
+        addPopup(state, e.x, e.y - 20, `+${heal}`, '#e879f9', 12);
+      }
     } else {
       addPopup(state, p.x, p.y - 18, 'BLOCKED', '#34d399', 13);
+    }
+
+    if (e.intent.kind === 'rift-pulse') {
+      const cx = ARENA.width * 0.5;
+      const cy = ARENA.height * 0.5;
+      const pdx = cx - p.x;
+      const pdy = cy - p.y;
+      const pdist = Math.hypot(pdx, pdy) || 1;
+      const pull = Math.min(28, pdist * 0.4);
+      p.x = clamp(p.x + (pdx / pdist) * pull, ARENA.pad + p.radius, ARENA.width - ARENA.pad - p.radius);
+      p.y = clamp(p.y + (pdy / pdist) * pull, ARENA.pad + p.radius, ARENA.height - ARENA.pad - p.radius);
+      addRing(state, e.x, e.y, 120, '#c084fc', 3.5);
     }
   }
 

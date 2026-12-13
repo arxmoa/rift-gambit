@@ -3,19 +3,14 @@ import { PHASES, addChronicleEntry, transitionPhase } from '../core/run-state.js
 import { getCardById } from '../data/cards.js';
 import { drawCards } from './deck.js';
 import { addParticles, addPopup, addRing, addSlash, logBattle } from './fx.js';
-import { PHYSICS } from './physics.js';
+import { ARENA, PHYSICS, clamp } from './physics.js';
 import { createTimingPrompt } from './timing.js';
 
 export function dealDamageToEnemy(state, enemy, rawAmount, tag = '', opts = {}) {
   if (enemy.hp <= 0) return 0;
   let dmg = Math.max(1, Math.round(rawAmount));
-  if (enemy.mark > 0) {
-    dmg += enemy.mark;
-    enemy.mark = 0;
-  }
-  if (enemy.vulnerable > 0) {
-    dmg += enemy.vulnerable;
-  }
+  if (enemy.mark > 0) { dmg += enemy.mark; enemy.mark = 0; }
+  if (enemy.vulnerable > 0) dmg += enemy.vulnerable;
 
   if (!opts.ignoreShield && enemy.shield > 0) {
     const absorbed = Math.min(enemy.shield, dmg);
@@ -84,9 +79,7 @@ export const PHYSICS_HOOKS = Object.freeze({
     );
     const mult = 1 + p.bounceCount * hookRes.payload.bounceBonus;
     let dmg = Math.round(hookRes.payload.damage * mult);
-    if (p.bounceCount > 0 && act.bankedDamageBonus) {
-      dmg += act.bankedDamageBonus;
-    }
+    if (p.bounceCount > 0 && act.bankedDamageBonus) dmg += act.bankedDamageBonus;
 
     if (p.bounceCount > 0) state.metrics.bankShots += 1;
     dealDamageToEnemy(state, enemy, dmg, p.bounceCount > 0 ? 'BANK!' : '', {
@@ -154,8 +147,61 @@ export const PHYSICS_HOOKS = Object.freeze({
     applyCollisionPlayerShield(state, hookRes.payload.shieldPlayer);
   },
 
+  onBumperBounce(state, hazard, actor, enemy) {
+    state.metrics.bumperHits = (state.metrics.bumperHits || 0) + 1;
+    addRing(state, hazard.x, hazard.y, 46, '#22d3ee', 3.5);
+    addParticles(state, hazard.x, hazard.y, '#22d3ee', 12);
+    state.fx.shake = Math.max(state.fx.shake, 6);
+
+    if (actor === 'player') {
+      addPopup(state, hazard.x, hazard.y - 20, 'PRISM BOOST!', '#67e8f9', 13);
+      logBattle(state, '프리즘 범퍼 반사! 도탄 보너스 +1 & 가속');
+      return;
+    }
+    if (enemy && enemy.hp > 0) {
+      const bonus = state.turnFlags ? state.turnFlags.collisionDamageBonus : 0;
+      const hookRes = runHook(
+        HOOK_EVENTS.ON_COLLISION,
+        { impactDamage: (hazard.shockDamage || 6) + bonus, shieldPlayer: 0 },
+        state.hookSources
+      );
+      dealDamageToEnemy(state, enemy, hookRes.payload.impactDamage, 'PRISM');
+      applyCollisionPlayerShield(state, hookRes.payload.shieldPlayer);
+    }
+  },
+
+  onGravityPulse(state, hazard) {
+    state.metrics.gravityPulses = (state.metrics.gravityPulses || 0) + 1;
+    const pullR = hazard.pullRadius || 118;
+    const dmg = hazard.pulseDamage || 5;
+    addRing(state, hazard.x, hazard.y, pullR, '#a78bfa', 4);
+    addParticles(state, hazard.x, hazard.y, '#c084fc', 16);
+    state.fx.shake = Math.max(state.fx.shake, 8);
+    logBattle(state, `중력 코어 펄스! 반경 내 적 수렴 + ${dmg} 압궤 피해`);
+
+    for (const e of state.enemies) {
+      if (e.hp <= 0) continue;
+      const dx = hazard.x - e.x;
+      const dy = hazard.y - e.y;
+      const dist = Math.hypot(dx, dy) || 1;
+      if (dist <= pullR + e.radius) {
+        const step = Math.min(hazard.pullStep || 42, Math.max(0, dist - (hazard.radius + e.radius + 4)));
+        e.x = clamp(e.x + (dx / dist) * step, ARENA.pad + e.radius, ARENA.width - ARENA.pad - e.radius);
+        e.y = clamp(e.y + (dy / dist) * step, ARENA.pad + e.radius, ARENA.height - ARENA.pad - e.radius);
+        e.vx += (dx / dist) * (170 / e.mass);
+        e.vy += (dy / dist) * (170 / e.mass);
+        dealDamageToEnemy(state, e, dmg, 'GRAVITY');
+      }
+    }
+  },
+
   onHazardTrigger(state, hazard) {
     if (!hazard.alive) return;
+    if (hazard.type === 'gravity-core') {
+      PHYSICS_HOOKS.onGravityPulse(state, hazard);
+      return;
+    }
+    if (hazard.type !== 'barrel') return;
     hazard.alive = false;
     state.metrics.barrelsDetonated += 1;
     addRing(state, hazard.x, hazard.y, hazard.blastRadius, '#fb923c', 4.5);

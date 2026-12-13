@@ -1,6 +1,6 @@
 import { computeAimShotPreview } from './card-actions.js';
 import { getSelectedCardDef } from './engine.js';
-import { drawBattleFx, drawTimingPrompt } from './fx-renderer.js';
+import { drawBattleFx, drawHazards, drawTimingPrompt } from './fx-renderer.js';
 import { ARENA, PHYSICS, computeTrajectoryPreview } from './physics.js';
 
 function drawPolygon(ctx, sides, radius) {
@@ -15,11 +15,25 @@ function drawPolygon(ctx, sides, radius) {
   ctx.closePath();
 }
 
-function drawGrid(ctx, phase) {
-  ctx.fillStyle = '#070a12';
+function getShapeSides(shape) {
+  if (shape === 'octagon') return 8;
+  if (shape === 'hexagon') return 6;
+  if (shape === 'pentagon') return 5;
+  if (shape === 'triangle') return 3;
+  return 4;
+}
+
+function drawGrid(ctx, state) {
+  const sectorBg = state.sector === 3 ? '#0a0714' : state.sector === 2 ? '#070d16' : '#070a12';
+  ctx.fillStyle = sectorBg;
   ctx.fillRect(-16, -16, ARENA.width + 32, ARENA.height + 32);
 
-  ctx.strokeStyle = 'rgba(56, 189, 248, 0.065)';
+  ctx.strokeStyle =
+    state.sector === 3
+      ? 'rgba(167, 139, 250, 0.08)'
+      : state.sector === 2
+        ? 'rgba(34, 211, 238, 0.085)'
+        : 'rgba(56, 189, 248, 0.065)';
   ctx.lineWidth = 1;
   ctx.beginPath();
   for (let x = ARENA.pad; x <= ARENA.width - ARENA.pad; x += 36) {
@@ -32,6 +46,7 @@ function drawGrid(ctx, phase) {
   }
   ctx.stroke();
 
+  const phase = state.phase;
   const borderColor =
     phase === 'GUARD_TIMING'
       ? 'rgba(253, 224, 71, 0.75)'
@@ -39,7 +54,9 @@ function drawGrid(ctx, phase) {
         ? 'rgba(251, 191, 36, 0.55)'
         : phase === 'DEFEAT'
           ? 'rgba(251, 113, 133, 0.55)'
-          : 'rgba(34, 211, 238, 0.32)';
+          : state.sector === 3
+            ? 'rgba(192, 132, 252, 0.36)'
+            : 'rgba(34, 211, 238, 0.32)';
   ctx.strokeStyle = borderColor;
   ctx.lineWidth = 2;
   ctx.strokeRect(ARENA.pad, ARENA.pad, ARENA.width - ARENA.pad * 2, ARENA.height - ARENA.pad * 2);
@@ -50,14 +67,29 @@ function drawEnemyTelegraphs(ctx, state) {
   ctx.save();
   for (const e of state.enemies) {
     if (e.hp <= 0 || !e.intent || e.intent.kind === 'guard') continue;
-    const isSnipe = e.intent.kind === 'snipe';
-    ctx.strokeStyle = isSnipe ? 'rgba(251, 191, 36, 0.42)' : 'rgba(251, 113, 133, 0.34)';
-    ctx.lineWidth = isSnipe ? 1.6 : 2;
-    ctx.setLineDash(isSnipe ? [6, 5] : [4, 4]);
+    if (e.intent.kind === 'shield-all') {
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.35)';
+      ctx.lineWidth = 1.6;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.arc(e.x, e.y, e.radius + 14, 0, Math.PI * 2);
+      ctx.stroke();
+      continue;
+    }
+    const k = e.intent.kind;
+    ctx.strokeStyle =
+      k === 'snipe'
+        ? 'rgba(251, 191, 36, 0.44)'
+        : k === 'drain' || k === 'rift-pulse'
+          ? 'rgba(192, 132, 252, 0.45)'
+          : 'rgba(251, 113, 133, 0.36)';
+    ctx.lineWidth = k === 'snipe' || k === 'drain' ? 1.6 : 2;
+    ctx.setLineDash(k === 'snipe' || k === 'drain' ? [6, 5] : [4, 4]);
     ctx.beginPath();
     ctx.moveTo(e.x, e.y);
-    if (isSnipe) ctx.lineTo(p.x, p.y);
-    else {
+    if (k === 'snipe' || k === 'drain' || k === 'rift-pulse') {
+      ctx.lineTo(p.x, p.y);
+    } else {
       const ang = Math.atan2(p.y - e.y, p.x - e.x);
       ctx.lineTo(e.x + Math.cos(ang) * 58, e.y + Math.sin(ang) * 58);
     }
@@ -108,12 +140,24 @@ function drawAimPreview(ctx, state, aim, timeSec) {
   for (const hId of preview.lockedHazardIds) {
     const h = state.hazards.find((item) => item.id === hId);
     if (!h || !h.alive) continue;
-    ctx.strokeStyle = 'rgba(251, 146, 60, 0.72)';
-    ctx.lineWidth = 1.6;
     ctx.setLineDash([5, 5]);
-    ctx.beginPath();
-    ctx.arc(h.x, h.y, h.blastRadius, 0, Math.PI * 2);
-    ctx.stroke();
+    ctx.lineWidth = 1.8;
+    if (h.type === 'barrel') {
+      ctx.strokeStyle = 'rgba(251, 146, 60, 0.72)';
+      ctx.beginPath();
+      ctx.arc(h.x, h.y, h.blastRadius, 0, Math.PI * 2);
+      ctx.stroke();
+    } else if (h.type === 'gravity-core') {
+      ctx.strokeStyle = 'rgba(192, 132, 252, 0.75)';
+      ctx.beginPath();
+      ctx.arc(h.x, h.y, h.pullRadius || 118, 0, Math.PI * 2);
+      ctx.stroke();
+    } else if (h.type === 'bumper') {
+      ctx.strokeStyle = 'rgba(103, 232, 249, 0.9)';
+      ctx.beginPath();
+      ctx.arc(h.x, h.y, h.radius + 9, 0, Math.PI * 2);
+      ctx.stroke();
+    }
     ctx.setLineDash([]);
   }
 
@@ -127,30 +171,6 @@ function drawAimPreview(ctx, state, aim, timeSec) {
   ctx.lineTo(aim.currX, aim.currY);
   ctx.stroke();
   ctx.restore();
-}
-
-function drawHazards(ctx, hazards) {
-  for (const h of hazards) {
-    if (!h.alive) continue;
-    ctx.save();
-    ctx.translate(h.x, h.y);
-    ctx.fillStyle = 'rgba(251, 146, 60, 0.18)';
-    ctx.beginPath();
-    ctx.arc(0, 0, h.radius + 4, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = h.color;
-    drawPolygon(ctx, 8, h.radius);
-    ctx.fill();
-    ctx.strokeStyle = '#fef3c7';
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
-    ctx.fillStyle = '#070a12';
-    ctx.font = '900 11px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('!', 0, 0.5);
-    ctx.restore();
-  }
 }
 
 function drawEnemies(ctx, enemies) {
@@ -168,7 +188,7 @@ function drawEnemies(ctx, enemies) {
     }
 
     ctx.fillStyle = e.hitFlash > 0 ? '#ffffff' : e.color;
-    const sides = e.shape === 'hexagon' ? 6 : e.shape === 'triangle' ? 3 : 4;
+    const sides = getShapeSides(e.shape);
     drawPolygon(ctx, sides, e.radius);
     ctx.fill();
     ctx.fillStyle = '#0f172a';
@@ -186,7 +206,8 @@ function drawEnemies(ctx, enemies) {
       ctx.font = '800 10.5px sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'bottom';
-      ctx.fillStyle = e.intent.kind === 'guard' ? '#c4b5fd' : '#fda4af';
+      ctx.fillStyle =
+        e.intent.kind === 'guard' || e.intent.kind === 'shield-all' ? '#93c5fd' : '#fda4af';
       ctx.fillText(e.intent.label, 0, -e.radius - 5);
     }
 
@@ -256,12 +277,12 @@ export function renderBattleCanvas(ctx, state, aim, timeSec) {
   if (state.fx.shake > 0.3) {
     ctx.translate((Math.random() - 0.5) * state.fx.shake, (Math.random() - 0.5) * state.fx.shake);
   }
-  drawGrid(ctx, state.phase);
+  drawGrid(ctx, state);
   drawEnemyTelegraphs(ctx, state);
   if (aim.active && aim.power >= PHYSICS.minPower && state.phase === 'PLAYER_TURN') {
     drawAimPreview(ctx, state, aim, timeSec);
   }
-  drawHazards(ctx, state.hazards);
+  drawHazards(ctx, state.hazards, timeSec);
   drawEnemies(ctx, state.enemies);
   drawPlayer(ctx, state.player);
   drawBattleFx(ctx, state.fx);
