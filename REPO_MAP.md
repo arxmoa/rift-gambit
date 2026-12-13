@@ -4,12 +4,12 @@ Compact index of files, responsibilities, and coupled files for coding and audit
 
 | Path | Responsibility | Read Together When Changing |
 |---|---|---|
-| `index.html` | App shell: Title (+Ascension/Audio/Share), Codex, Origin, Map, Node, Battle | `src/ui/*`, `scripts/verify.mjs` |
+| `index.html` | App shell: Title, Codex, Origin, Map, Node, Battle + Guide modal overlay | `src/ui/*`, `scripts/verify.mjs` |
 | `manifest.webmanifest` | PWA metadata and vector icon declaration | `assets/icon.svg`, `sw.js` |
 | `sw.js` | Offline cache lifecycle with timeout and normalized navigation fallback | `index.html`, `src/platform/pwa.js`, `scripts/verify.mjs` |
 | `assets/icon.svg` | Single source of truth vector app icon (`128x128`) | `manifest.webmanifest`, `index.html` |
-| `styles/*.css` | `tokens`, `layout`, `origin`, `battle`, `map`, `codex` stylesheets (all <=300 lines) | `index.html`, `src/ui/*` |
-| `src/main.js` | Entry wiring, Codex/Origin/Map/Node/Battle routing, audio & share hooks | `src/core/*`, `src/platform/*`, `src/ui/*` |
+| `styles/*.css` | `tokens`, `layout`, `origin`, `battle`, `map`, `codex`, `guide` (all <=300 lines) | `index.html`, `src/ui/*` |
+| `src/main.js` | Entry wiring, Guide/Codex/Origin/Map/Node/Battle routing, audio & share hooks | `src/core/*`, `src/platform/*`, `src/ui/*` |
 | `src/core/rng.js` | Pure deterministic Mulberry32 PRNG with isolated named streams | `tests/core.test.mjs`, `src/core/*` |
 | `src/core/run-state.js` | Canonical `RunState` v1 schema, FSM transitions, Ascension & Endless fields | `src/core/*` |
 | `src/core/hooks.js` | Priority-ordered hook pipeline for quirks, relics, and curses | `src/core/hook-sources.js`, `tests/core.test.mjs` |
@@ -33,11 +33,9 @@ Compact index of files, responsibilities, and coupled files for coding and audit
 | `src/data/endings.js` | 5 victory multi-endings (`END-01`~`END-05`) & defeat epilogue | `src/core/story.js`, `src/ui/node-view.js` |
 | `src/data/events*.js` | 15 standalone `?` events (`events-a`, `events-b`, `events`) | `src/core/gambit.js` |
 | `src/data/story-chains*.js` | 10 branching story chains (30 prelude/sequel events) + Korean flag labels | `src/core/story.js` |
+| `src/data/guide*.js` | In-game Tactical Guide: basics, glossary, effects, 7 synergies, tips, live 90-item lookup | `src/ui/guide-view.js`, `tests/guide.test.mjs` |
 | `src/battle/*` | Battle setup, engine, deck, timing, card-actions, hazards, physics, FX/SFX queue, renderer | `src/ui/battle-view.js`, `tests/battle.test.mjs` |
-| `src/platform/storage.js` | Safe `localStorage` persistence for run, prefs, meta, and Codex | `src/core/codex.js`, `src/main.js` |
-| `src/platform/pwa.js` | Service worker registration and `?seed=`/`&asc=` URL reader | `sw.js`, `src/main.js`, `tests/codex-share.test.mjs` |
-| `src/platform/audio.js` | Zero-asset Web Audio API synthesizer + haptic helper | `src/ui/battle-view.js`, `src/main.js` |
-| `src/platform/share.js` | `?seed=` challenge URL copy & 720x960 Canvas PNG result poster generator | `src/ui/node-view.js`, `src/main.js`, `tests/codex-share.test.mjs` |
-| `src/ui/*` | DOM views: `shell`, `codex`, `origin`, `map`, `node`, `event-shop`, `battle` | `index.html`, `src/main.js` |
+| `src/platform/*` | `storage.js`, `pwa.js`, `audio.js`, `share.js` | `src/main.js`, `sw.js` |
+| `src/ui/*` | DOM views: `shell`, `codex`, `guide`, `origin`, `map`, `node`, `event-shop`, `battle` | `index.html`, `src/main.js` |
 | `scripts/verify.mjs` | Static guard: JS syntax, 300-line budget, SW assets, DOM IDs | `index.html`, `sw.js`, `src/**` |
-| `tests/*.test.mjs` | 10 Node test suites (`core`, `origin`, `battle`, `deck-timing`, `map-loop`, `gambit-shop`, `story-chains`, `sector-endings`, `endgame-pack`, `codex-share`) | `src/**` |
+| `tests/*.test.mjs` | 11 Node test suites (`core`, `origin`, `battle`, `deck-timing`, `map-loop`, `gambit-shop`, `story-chains`, `sector-endings`, `endgame-pack`, `codex-share`, `guide`) | `src/**` |

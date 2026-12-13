@@ -15,6 +15,7 @@ import * as Store from './platform/storage.js';
 import { createBattleController, getBattleElements } from './ui/battle-view.js';
 import { getCodexElements, renderCodexScreen } from './ui/codex-view.js';
 import { renderEventOutcomeView, renderEventView, renderShopView } from './ui/event-shop-view.js';
+import { createGuideController, getGuideElements } from './ui/guide-view.js';
 import { getMapElements, renderMapScreen } from './ui/map-view.js';
 import { getNodeElements, renderOutcomeView, renderRestView, renderRewardView } from './ui/node-view.js';
 import { getOriginElements, renderOriginScreen } from './ui/origin-view.js';
@@ -26,6 +27,13 @@ const originEls = getOriginElements();
 const mapEls = getMapElements();
 const nodeEls = getNodeElements();
 const battleEls = getBattleElements();
+
+createGuideController(getGuideElements(), {
+  onTap() {
+    Audio.unlockAudio();
+    Audio.playUiTap();
+  },
+});
 
 let prefs = Store.loadPrefs();
 let meta = Store.loadMeta();

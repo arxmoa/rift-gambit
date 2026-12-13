@@ -15,6 +15,7 @@
   <link rel="stylesheet" href="./styles/battle.css">
   <link rel="stylesheet" href="./styles/map.css">
   <link rel="stylesheet" href="./styles/codex.css">
+  <link rel="stylesheet" href="./styles/guide.css">
 </head>
 <body>
   <main id="app-shell" class="app-shell">
@@ -45,6 +46,7 @@
         <button id="btn-new-run" class="btn btn-primary" type="button">새 런 시작</button>
         <button id="btn-resume-run" class="btn" type="button" hidden>진행 중인 런 이어하기</button>
         <div class="title-tools-row">
+          <button id="btn-open-guide" class="btn" type="button">전술 가이드 (?)</button>
           <button id="btn-open-codex" class="btn" type="button">도감 (0%)</button>
           <button id="btn-toggle-mute" class="btn" type="button">사운드: ON</button>
           <button id="btn-share-seed" class="btn" type="button">시드 공유</button>
@@ -75,7 +77,10 @@
           <div class="eyebrow">ORIGIN ROLL // 기체 편성</div>
           <div id="origin-seed" class="resume-meta mono" style="text-align: left;">-</div>
         </div>
-        <span id="origin-grade" class="grade-badge">A급</span>
+        <div class="header-actions-inline">
+          <button id="btn-origin-guide" class="btn-guide-mini" type="button">? 가이드</button>
+          <span id="origin-grade" class="grade-badge">A급</span>
+        </div>
       </div>
 
       <div id="chassis-tabs" class="chassis-tabs"></div>
@@ -101,7 +106,10 @@
     <section id="map-screen" class="panel map-panel" hidden>
       <div class="map-top-bar">
         <span id="map-sector-pill" class="map-sector-pill">SECTOR 1/3</span>
-        <span id="map-seed-label" class="resume-meta mono">-</span>
+        <div class="header-actions-inline">
+          <span id="map-seed-label" class="resume-meta mono">-</span>
+          <button id="btn-map-guide" class="btn-guide-mini" type="button">? 가이드</button>
+        </div>
       </div>
 
       <div id="map-sector-theme" class="sector-theme-bar"></div>
@@ -159,9 +167,12 @@
     </section>
 
     <section id="node-screen" class="panel node-panel" hidden>
-      <div>
-        <div id="node-eyebrow" class="eyebrow">NODE</div>
-        <h2 id="node-title" class="node-title">노드</h2>
+      <div class="node-head-row">
+        <div>
+          <div id="node-eyebrow" class="eyebrow">NODE</div>
+          <h2 id="node-title" class="node-title">노드</h2>
+        </div>
+        <button id="btn-node-guide" class="btn-guide-mini" type="button">? 사전</button>
       </div>
       <p id="node-subtitle" class="node-subtitle"></p>
       <div id="node-body" class="node-body"></div>
@@ -174,7 +185,10 @@
           <div id="battle-title" class="battle-title">전술 교전</div>
           <div id="battle-piles" class="battle-piles">덱 0 · 버림 0 · 소멸 0</div>
         </div>
-        <span id="battle-turn" class="battle-turn-pill">TURN 1</span>
+        <div class="header-actions-inline">
+          <button id="btn-battle-guide" class="btn-guide-mini" type="button">? 가이드</button>
+          <span id="battle-turn" class="battle-turn-pill">TURN 1</span>
+        </div>
       </div>
 
       <div id="battle-mutation-banner" class="battle-mutation-banner" hidden></div>
@@ -206,6 +220,26 @@
       </div>
     </section>
   </main>
+
+  <div id="guide-modal" class="guide-modal" role="dialog" aria-modal="true" aria-label="전술 가이드 및 용어 사전" hidden>
+    <div id="guide-backdrop" class="guide-backdrop"></div>
+    <section class="guide-sheet">
+      <div class="guide-head">
+        <div>
+          <div class="eyebrow">TACTICAL MANUAL // 용어 · 효과 · 조합 · 공략</div>
+          <h2 class="guide-title">RIFT GAMBIT 전술 가이드</h2>
+        </div>
+        <button id="btn-guide-close" class="btn btn-compact" type="button">닫기</button>
+      </div>
+      <div class="guide-search-row">
+        <input id="guide-search" class="guide-search" type="search" placeholder="용어·카드·유물·보스·엔딩 검색 (예: 도탄, 표식, 볼트)" autocomplete="off">
+      </div>
+      <div id="guide-tabs" class="guide-tabs"></div>
+      <div id="guide-count" class="guide-count"></div>
+      <div id="guide-list" class="guide-list"></div>
+      <button id="btn-guide-done" class="btn btn-primary" type="button">게임으로 돌아가기</button>
+    </section>
+  </div>
 
   <script type="module" src="./src/main.js"></script>
 </body>
