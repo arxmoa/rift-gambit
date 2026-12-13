@@ -1,9 +1,11 @@
+import { createEmptyCodex, sanitizeCodex } from '../core/codex.js';
 import { clampAscension } from '../core/endgame.js';
 import { validateRunState } from '../core/run-state.js';
 
 const RUN_KEY = 'rift_gambit_run_v1';
 const PREFS_KEY = 'rift_gambit_prefs_v1';
 const META_KEY = 'rift_gambit_meta_v1';
+const CODEX_KEY = 'rift_gambit_codex_v1';
 
 const DEFAULT_PREFS = Object.freeze({
   muted: false,
@@ -127,4 +129,27 @@ export function recordRunMeta(run) {
     }
   }
   return next;
+}
+
+export function loadCodex() {
+  const store = getStorage();
+  if (!store) return createEmptyCodex();
+  try {
+    const raw = store.getItem(CODEX_KEY);
+    if (!raw) return createEmptyCodex();
+    return sanitizeCodex(JSON.parse(raw));
+  } catch {
+    return createEmptyCodex();
+  }
+}
+
+export function saveCodex(codex) {
+  const store = getStorage();
+  if (!store) return false;
+  try {
+    store.setItem(CODEX_KEY, JSON.stringify(sanitizeCodex(codex)));
+    return true;
+  } catch {
+    return false;
+  }
 }
