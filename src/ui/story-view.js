@@ -28,10 +28,12 @@ function makeEl(tag, className, text = '') {
 
 export function createStoryController(els, options = {}) {
   const onTap = typeof options.onTap === 'function' ? options.onTap : () => {};
+  const onVoiceBlip = typeof options.onVoiceBlip === 'function' ? options.onVoiceBlip : () => {};
   let activeScene = null;
   let onComplete = null;
   let lineIdx = 0;
   let charPos = 0;
+  let blipTick = 0;
   let timerId = null;
 
   function stopTyping() {
@@ -130,6 +132,7 @@ export function createStoryController(els, options = {}) {
     els.progress.textContent = `${lineIdx + 1} / ${activeScene.lines.length}`;
 
     charPos = 0;
+    blipTick = 0;
     els.text.textContent = '';
     syncFooterState();
 
@@ -138,13 +141,19 @@ export function createStoryController(els, options = {}) {
         stopTyping();
         return;
       }
+      const prevPos = charPos;
       charPos += 2;
       if (charPos >= line.text.length) {
         finishCurrentLine();
       } else {
         els.text.textContent = line.text.slice(0, charPos);
+        const chunk = line.text.slice(prevPos, charPos);
+        if (blipTick % 2 === 0 && /[가-힣a-zA-Z0-9]/.test(chunk)) {
+          onVoiceBlip(line.speaker, blipTick);
+        }
+        blipTick += 1;
       }
-    }, 18);
+    }, 24);
   }
 
   function advance() {

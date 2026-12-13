@@ -10,7 +10,7 @@ import {
 import { drainSounds } from '../battle/fx.js';
 import { ARENA, clamp } from '../battle/physics.js';
 import { renderBattleCanvas } from '../battle/renderer.js';
-import { playBattleSfx, playUiTap, unlockAudio } from '../platform/audio.js';
+import { playAimTension, playBattleSfx, playUiTap, unlockAudio } from '../platform/audio.js';
 import { syncBattleHud } from './battle-hud.js';
 
 export function getBattleElements() {
@@ -48,7 +48,7 @@ export function createBattleController(els, options) {
   let aimMode = options.initialAimMode === 'push' ? 'push' : 'pull';
   let timingAssist = options.initialTimingAssist !== false;
 
-  const aim = { active: false, pointerId: null, startX: 0, startY: 0, currX: 0, currY: 0, dx: 0, dy: 0, power: 0 };
+  const aim = { active: false, pointerId: null, startX: 0, startY: 0, currX: 0, currY: 0, dx: 0, dy: 0, power: 0, tensionTier: 0 };
 
   function flushSfx() {
     if (!state) return;
@@ -77,6 +77,11 @@ export function createBattleController(els, options) {
     aim.dx = rawDx * sign;
     aim.dy = rawDy * sign;
     aim.power = clamp(Math.hypot(rawDx, rawDy) / 110, 0, 1);
+    const tier = aim.power >= 0.92 ? 3 : aim.power >= 0.64 ? 2 : aim.power >= 0.34 ? 1 : 0;
+    if (tier > aim.tensionTier) {
+      playAimTension(aim.power);
+    }
+    aim.tensionTier = tier;
   }
 
   function syncHud() {
@@ -141,6 +146,7 @@ export function createBattleController(els, options) {
     aim.currX = pt.x;
     aim.currY = pt.y;
     aim.power = 0;
+    aim.tensionTier = 0;
   });
 
   els.canvas.addEventListener('pointermove', (e) => {
@@ -165,10 +171,11 @@ export function createBattleController(els, options) {
     }
     aim.active = false;
     aim.pointerId = null;
+    aim.tensionTier = 0;
   }
 
   els.canvas.addEventListener('pointerup', finishAim);
-  els.canvas.addEventListener('pointercancel', () => { aim.active = false; aim.pointerId = null; });
+  els.canvas.addEventListener('pointercancel', () => { aim.active = false; aim.pointerId = null; aim.tensionTier = 0; });
 
   window.addEventListener('keydown', (e) => {
     if (e.code === 'Space' && state && state.timing && !state.timing.resolved) {

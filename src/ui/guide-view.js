@@ -8,6 +8,8 @@ export function getGuideElements() {
     backdrop: document.getElementById('guide-backdrop'),
     btnClose: document.getElementById('btn-guide-close'),
     btnDone: document.getElementById('btn-guide-done'),
+    btnBgm: document.getElementById('btn-guide-bgm'),
+    btnSfx: document.getElementById('btn-guide-sfx'),
     search: document.getElementById('guide-search'),
     tabs: document.getElementById('guide-tabs'),
     count: document.getElementById('guide-count'),
@@ -70,8 +72,17 @@ function buildGuideCard(item) {
 
 export function createGuideController(els, options = {}) {
   const onTap = typeof options.onTap === 'function' ? options.onTap : () => {};
+  const getAudioState = typeof options.getAudioState === 'function' ? options.getAudioState : () => ({ bgmMuted: false, sfxMuted: false });
+  const onToggleBgm = typeof options.onToggleBgm === 'function' ? options.onToggleBgm : () => {};
+  const onToggleSfx = typeof options.onToggleSfx === 'function' ? options.onToggleSfx : () => {};
   let activeTab = 'basics';
   let query = '';
+
+  function syncAudioButtons() {
+    const st = getAudioState();
+    if (els.btnBgm) els.btnBgm.textContent = st.bgmMuted ? 'BGM: OFF' : 'BGM: ON';
+    if (els.btnSfx) els.btnSfx.textContent = st.sfxMuted ? '효과음: OFF' : '효과음: ON';
+  }
 
   function renderTabs() {
     els.tabs.innerHTML = '';
@@ -113,6 +124,7 @@ export function createGuideController(els, options = {}) {
   }
 
   function render() {
+    syncAudioButtons();
     renderTabs();
     renderList();
   }
@@ -136,18 +148,22 @@ export function createGuideController(els, options = {}) {
     render();
   });
 
-  els.backdrop.addEventListener('click', () => {
-    onTap();
-    close();
-  });
-  els.btnClose.addEventListener('click', () => {
-    onTap();
-    close();
-  });
-  els.btnDone.addEventListener('click', () => {
-    onTap();
-    close();
-  });
+  if (els.btnBgm) {
+    els.btnBgm.addEventListener('click', () => {
+      onToggleBgm();
+      syncAudioButtons();
+    });
+  }
+  if (els.btnSfx) {
+    els.btnSfx.addEventListener('click', () => {
+      onToggleSfx();
+      syncAudioButtons();
+    });
+  }
+
+  els.backdrop.addEventListener('click', () => { onTap(); close(); });
+  els.btnClose.addEventListener('click', () => { onTap(); close(); });
+  els.btnDone.addEventListener('click', () => { onTap(); close(); });
 
   for (const trig of els.triggers) {
     if (!trig.el) continue;
@@ -158,10 +174,8 @@ export function createGuideController(els, options = {}) {
   }
 
   window.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && !els.modal.hidden) {
-      close();
-    }
+    if (e.key === 'Escape' && !els.modal.hidden) close();
   });
 
-  return { open, close };
+  return { open, close, syncAudioButtons };
 }

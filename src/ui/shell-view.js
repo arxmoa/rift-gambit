@@ -19,7 +19,8 @@ export function getShellElements() {
     btnNewRun: document.getElementById('btn-new-run'),
     btnResumeRun: document.getElementById('btn-resume-run'),
     btnOpenCodex: document.getElementById('btn-open-codex'),
-    btnToggleMute: document.getElementById('btn-toggle-mute'),
+    btnToggleBgm: document.getElementById('btn-toggle-bgm'),
+    btnToggleSfx: document.getElementById('btn-toggle-sfx'),
     btnShareSeed: document.getElementById('btn-share-seed'),
     titleToast: document.getElementById('title-toast'),
     resumeMeta: document.getElementById('resume-meta'),
@@ -46,7 +47,14 @@ export function showTitleToast(els, message) {
 }
 
 export function renderTitleScreen(els, savedRun, seedValue, options = {}) {
-  const { ascension = 0, meta = null, codex = null, muted = false, storyMode = true } = options;
+  const {
+    ascension = 0,
+    meta = null,
+    codex = null,
+    bgmMuted = false,
+    sfxMuted = false,
+    storyMode = true,
+  } = options;
   els.titleScreen.hidden = false;
 
   if (seedValue) {
@@ -66,7 +74,8 @@ export function renderTitleScreen(els, savedRun, seedValue, options = {}) {
   els.btnAscPrev.disabled = asc.level <= 0;
   els.btnAscNext.disabled = asc.level >= MAX_ASCENSION;
 
-  els.btnToggleMute.textContent = muted ? '사운드: OFF' : '사운드: ON';
+  els.btnToggleBgm.textContent = bgmMuted ? 'BGM: OFF' : 'BGM: ON';
+  els.btnToggleSfx.textContent = sfxMuted ? '효과음: OFF' : '효과음: ON';
   const codexPct = codex ? getCodexProgress(codex).overallPct : 0;
   els.btnOpenCodex.textContent = `도감 (${codexPct}%)`;
 

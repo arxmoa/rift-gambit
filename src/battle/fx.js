@@ -18,9 +18,10 @@ export function createFxState() {
   };
 }
 
-export function queueSound(state, name) {
+export function queueSound(state, name, combo = 0) {
   if (!state || !state.fx || !Array.isArray(state.fx.sounds) || !name) return;
-  state.fx.sounds.push(name);
+  const step = Math.max(0, Math.floor(Number(combo) || 0));
+  state.fx.sounds.push(step > 0 ? `${name}:${step}` : name);
   if (state.fx.sounds.length > 24) state.fx.sounds.shift();
 }
 
@@ -148,7 +149,6 @@ export function tickFx(state, rawDt) {
     if (e.hitFlash > 0) e.hitFlash = Math.max(0, e.hitFlash - rawDt);
   }
 
-  // Low-HP damaged smoke & sparks (<= 35% HP)
   fx.smokeTimer = (fx.smokeTimer || 0) + rawDt;
   if (fx.smokeTimer >= 0.16 && state.phase !== 'VICTORY' && state.phase !== 'DEFEAT') {
     fx.smokeTimer = 0;
