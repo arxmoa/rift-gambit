@@ -4,19 +4,20 @@ Compact index of files, responsibilities, and coupled files for coding and audit
 
 | Path | Responsibility | Read Together When Changing |
 |---|---|---|
-| `index.html` | App shell: Title, Codex, Origin, Map, Node, Compact Battle Cockpit, Guide & Onboarding modals | `src/ui/*`, `scripts/verify.mjs` |
+| `index.html` | App shell: Title (+Story/Tactical Mode), Codex, Pilot Select, Map, Node, Battle, Guide, Onboarding & Story modals | `src/ui/*`, `scripts/verify.mjs` |
 | `manifest.webmanifest` | PWA metadata and vector icon declaration | `assets/icon.svg`, `sw.js` |
 | `sw.js` | Offline cache lifecycle with timeout and normalized navigation fallback | `index.html`, `src/platform/pwa.js`, `scripts/verify.mjs` |
 | `assets/icon.svg` | Single source of truth vector app icon (`128x128`) | `manifest.webmanifest`, `index.html` |
-| `styles/*.css` | `tokens`, `layout`, `origin`, `battle`, `map`, `codex`, `guide`, `onboarding` (all <=300 lines) | `index.html`, `src/ui/*` |
-| `src/main.js` | Entry wiring, Onboarding/Guide/Codex/Origin/Map/Node/Battle routing (`animateEnemyTurn: true`) | `src/core/*`, `src/platform/*`, `src/ui/*` |
+| `styles/*.css` | `tokens`, `layout`, `origin`, `battle`, `map`, `codex`, `guide`, `onboarding`, `story` (all <=300 lines) | `index.html`, `src/ui/*` |
+| `src/main.js` | Entry wiring, Story Mode/Scenes, Onboarding/Guide/Codex/Map/Node/Battle routing | `src/core/*`, `src/platform/*`, `src/ui/*` |
 | `src/core/rng.js` | Pure deterministic Mulberry32 PRNG with isolated named streams | `tests/core.test.mjs`, `src/core/*` |
-| `src/core/run-state.js` | Canonical `RunState` v1 schema, FSM transitions, Ascension & Endless fields | `src/core/*` |
+| `src/core/run-state.js` | Canonical `RunState` v1 schema, FSM transitions, Story Mode, Ascension & Endless fields | `src/core/*` |
 | `src/core/hooks.js` | Priority-ordered hook pipeline for quirks, relics, and curses | `src/core/hook-sources.js`, `tests/core.test.mjs` |
 | `src/core/hook-sources.js` | Shared collector merging pilot quirks, flaw, relics, and curses | `src/battle/setup.js`, `src/core/gambit.js`, `src/core/map-gen.js` |
 | `src/core/endgame.js` | Ascension A0~A5 cumulative profiles, Endless Abyss scaling & entry | `src/core/origin.js`, `src/core/rewards.js`, `tests/endgame-pack.test.mjs` |
 | `src/core/codex.js` | Pure Codex discovery/unlock tracker, progress stats, and 5 milestones | `src/platform/storage.js`, `src/ui/codex-view.js`, `tests/codex-share.test.mjs` |
 | `src/core/onboarding.js` | Pure 3-step quick onboarding specs, first-visit guard, dismiss/pref updater | `src/ui/onboarding-view.js`, `src/platform/storage.js`, `tests/onboarding.test.mjs` |
+| `src/core/narrative.js` | 3-Act story scene scheduler, choice resolver, chapter goals, Story Mode combat mods | `src/data/story-acts.js`, `src/ui/story-view.js`, `tests/narrative.test.mjs` |
 | `src/core/origin.js` | Pure Origin Roll generator, Ascension start penalties/curse, Neow pacts | `src/core/endgame.js`, `src/data/chassis.js`, `tests/origin.test.mjs` |
 | `src/core/map-gen.js` | Deterministic 7-row sector map generator & `ON_NODE_ENTER` hook dispatch | `src/core/run-state.js`, `src/ui/map-view.js`, `tests/map-loop.test.mjs` |
 | `src/core/rewards.js` | Battle reward 3-card draft, rest (Ascension-scaled), Endless boss loop | `src/core/endgame.js`, `src/data/cards.js`, `src/ui/node-view.js` |
@@ -24,6 +25,9 @@ Compact index of files, responsibilities, and coupled files for coding and audit
 | `src/core/shop.js` | Black market shop inventory & purchases (cards, relics, upgrades, purge) | `src/data/relics.js`, `src/data/curses.js`, `tests/gambit-shop.test.mjs` |
 | `src/core/story.js` | 3-axis Chronicle evaluator, story flag scheduler, 5-ending resolver | `src/data/story-chains.js`, `src/data/endings.js`, `tests/story-chains.test.mjs` |
 | `src/core/boss-mutation.js` | Alignment & story-flag boss mutation resolver | `src/battle/setup.js`, `src/ui/map-view.js`, `tests/sector-endings.test.mjs` |
+| `src/data/characters.js` | 8-character cast profiles (Kain/Sera/Bark, NOVA, Zero-Nine, Alpha/Beta/Omega) | `src/data/story-acts.js`, `src/ui/story-view.js`, `src/ui/origin-view.js` |
+| `src/data/story-acts.js` | 3-Act main scenario scripts (Prologue, Act 2/3 intros, Boss 1~3 confrontations & choices) | `src/core/narrative.js`, `tests/narrative.test.mjs` |
+| `src/data/story-epilogues.js` | 5 multi-ending dialogue theaters, defeat reflection, and live NOVA/Pilot map chatter | `src/core/narrative.js`, `src/ui/map-view.js` |
 | `src/data/cards*.js` | 52 plain-Korean declarative cards (`cards-base`, `cards-common`, `cards-chassis`, `cards`) | `src/battle/card-actions.js`, `tests/battle-tooltips.test.mjs` |
 | `src/data/relics*.js` | 30 hook-driven relics (`relics-base`, `relics-extra`, `relics`) | `src/core/hook-sources.js`, `src/core/shop.js`, `tests/endgame-pack.test.mjs` |
 | `src/data/curses.js` | 8 hook-driven curses with purge costs and penalty hooks | `src/core/hook-sources.js`, `src/core/shop.js` |
@@ -40,6 +44,6 @@ Compact index of files, responsibilities, and coupled files for coding and audit
 | `src/battle/tooltips.js` | Pure Korean intent formatter, threat summary, slingshot damage estimator & keyword tooltips | `src/ui/battle-hud.js`, `src/battle/enemy-turn.js`, `tests/battle-tooltips.test.mjs` |
 | `src/battle/*` | Battle setup, engine, sequential enemy-turn, deck, timing, card-actions, hazards, physics, beam FX, renderer | `src/ui/battle-view.js`, `tests/visual-anim.test.mjs` |
 | `src/platform/*` | `storage.js`, `pwa.js`, `audio.js`, `share.js` | `src/main.js`, `sw.js` |
-| `src/ui/*` | DOM views: `shell`, `codex`, `guide`, `onboarding`, `origin`, `map`, `node`, `event-shop`, `battle-hud`, `battle` | `index.html`, `src/main.js` |
+| `src/ui/*` | DOM views: `shell`, `codex`, `guide`, `onboarding`, `story`, `origin`, `map`, `node`, `event-shop`, `battle-hud`, `battle` | `index.html`, `src/main.js` |
 | `scripts/verify.mjs` | Static guard: JS syntax, 300-line budget, SW assets, DOM IDs | `index.html`, `sw.js`, `src/**` |
-| `tests/*.test.mjs` | 15 Node test suites (`core`..`visual-anim`, `encounter-balance`) | `src/**` |
+| `tests/*.test.mjs` | 16 Node test suites (`core`..`encounter-balance`, `narrative`) | `src/**` |

@@ -17,35 +17,32 @@
   <link rel="stylesheet" href="./styles/codex.css">
   <link rel="stylesheet" href="./styles/guide.css">
   <link rel="stylesheet" href="./styles/onboarding.css">
+  <link rel="stylesheet" href="./styles/story.css">
 </head>
 <body>
   <main id="app-shell" class="app-shell">
     <div id="pwa-banner" class="pwa-banner" hidden></div>
 
     <section id="title-screen" class="panel">
-      <div class="eyebrow">v1.0 // TACTICAL KINETIC ROGUELITE</div>
+      <div class="eyebrow">3-ACT SCI-FI CHRONICLE // ROGUELITE</div>
       <h1 class="title-heading">RIFT<br><span>GAMBIT</span></h1>
-      <p class="subtitle">턴제 덱빌딩 전술 × 물리 슬링샷 × 확률성 분기 크로니클</p>
+      <p class="subtitle">닫힌 궤도 너머 사라진 탐사대를 찾아 떠나는 3막 분기 스토리 × 우주선 턴제 전투</p>
 
-      <label class="field-label" for="seed-input">RUN SEED (DETERMINISTIC)</label>
-      <div class="seed-row">
-        <input id="seed-input" class="seed-input" type="text" maxlength="16" placeholder="RG-7K4A-9M2X" autocomplete="off">
-        <button id="btn-random-seed" class="btn btn-compact" type="button">랜덤 시드</button>
+      <div class="mode-selector" role="group" aria-label="플레이 모드 선택">
+        <button id="btn-mode-story" class="mode-btn is-active" type="button">
+          <strong>📖 스토리 모드 (추천)</strong>
+          <span>서사 몰입 · 완화된 전투 · 타이밍 부담 없음</span>
+        </button>
+        <button id="btn-mode-tactical" class="mode-btn is-tactical" type="button">
+          <strong>⚔ 전술 모드</strong>
+          <span>오리지널 밸런스 · 원탭 타이밍 · 승천 도전</span>
+        </button>
       </div>
-
-      <div class="ascension-box">
-        <span class="field-label" style="margin-bottom: 0;">ASCENSION // 승천 난이도 (A0 ~ A5)</span>
-        <div class="ascension-row">
-          <button id="btn-asc-prev" class="btn btn-compact" type="button">◀</button>
-          <strong id="ascension-badge" class="ascension-badge">A0 · 표준 궤도</strong>
-          <button id="btn-asc-next" class="btn btn-compact" type="button">▶</button>
-        </div>
-        <div id="ascension-desc" class="ascension-desc">기본 밸런스 · 승천 제약 없음</div>
-      </div>
+      <div id="mode-hint" class="ascension-desc" style="margin-bottom: 10px;"></div>
 
       <div class="stack-actions">
-        <button id="btn-new-run" class="btn btn-primary" type="button">새 런 시작</button>
-        <button id="btn-resume-run" class="btn" type="button" hidden>진행 중인 런 이어하기</button>
+        <button id="btn-new-run" class="btn btn-primary" type="button">📖 새 이야기 시작하기</button>
+        <button id="btn-resume-run" class="btn" type="button" hidden>진행 중인 이야기 이어하기</button>
         <div class="title-tools-row">
           <button id="btn-open-guide" class="btn" type="button">전술 가이드 (?)</button>
           <button id="btn-open-codex" class="btn" type="button">도감 (0%)</button>
@@ -56,6 +53,26 @@
         <div id="resume-meta" class="resume-meta" hidden></div>
         <div id="meta-strip" class="meta-strip" hidden></div>
       </div>
+
+      <details class="advanced-details" style="margin-top: 12px; margin-bottom: 0;">
+        <summary>⚙ 고급 설정 · 시드(SEED) &amp; 승천 난이도 (A0~A5)</summary>
+        <div class="advanced-body">
+          <label class="field-label" for="seed-input">RUN SEED (DETERMINISTIC)</label>
+          <div class="seed-row">
+            <input id="seed-input" class="seed-input" type="text" maxlength="16" placeholder="RG-7K4A-9M2X" autocomplete="off">
+            <button id="btn-random-seed" class="btn btn-compact" type="button">랜덤 시드</button>
+          </div>
+          <div class="ascension-box" style="margin-bottom: 0;">
+            <span class="field-label" style="margin-bottom: 0;">ASCENSION // 승천 난이도 (전술 모드 적용)</span>
+            <div class="ascension-row">
+              <button id="btn-asc-prev" class="btn btn-compact" type="button">◀</button>
+              <strong id="ascension-badge" class="ascension-badge">A0 · 표준 궤도</strong>
+              <button id="btn-asc-next" class="btn btn-compact" type="button">▶</button>
+            </div>
+            <div id="ascension-desc" class="ascension-desc">기본 밸런스 · 승천 제약 없음</div>
+          </div>
+        </div>
+      </details>
     </section>
 
     <section id="codex-screen" class="panel codex-panel" hidden>
@@ -75,7 +92,7 @@
     <section id="origin-screen" class="panel" hidden>
       <div class="origin-header">
         <div>
-          <div class="eyebrow">ORIGIN ROLL // 기체 편성</div>
+          <div class="eyebrow">PILOT SELECT // 주인공 선택</div>
           <div id="origin-seed" class="resume-meta mono" style="text-align: left;">-</div>
         </div>
         <div class="header-actions-inline">
@@ -85,37 +102,38 @@
       </div>
 
       <div id="chassis-tabs" class="chassis-tabs"></div>
-      <div id="origin-chassis-desc" class="chassis-desc-box"></div>
+      <div id="origin-chassis-desc"></div>
       <div id="origin-stats" class="origin-stats"></div>
-      <h2 class="section-title">확률 생성 특성 &amp; 결함</h2>
+      <h2 class="section-title">출격 특성 &amp; 약점</h2>
       <div id="origin-traits" class="trait-list"></div>
       <div class="reroll-bar">
-        <button id="btn-reroll-origin" class="btn btn-compact" type="button">재추첨 (1/1)</button>
+        <button id="btn-reroll-origin" class="btn btn-compact" type="button">다시 굴리기 (1/1)</button>
       </div>
-      <h2 class="section-title">네오우식 시작 거래 (3택 1)</h2>
+      <h2 class="section-title">출격 전 지원 선택 (3택 1)</h2>
       <div id="pact-list" class="pact-list"></div>
       <div class="stack-actions" style="margin-top: 14px;">
-        <button id="btn-confirm-origin" class="btn btn-primary" type="button">출격 확정 → 섹터 1 진입</button>
+        <button id="btn-confirm-origin" class="btn btn-primary" type="button">출격 확정 → 서막 시작</button>
         <button id="btn-origin-back" class="btn" type="button">타이틀로 돌아가기</button>
       </div>
     </section>
 
     <section id="map-screen" class="panel map-panel" hidden>
       <div class="map-top-bar">
-        <span id="map-sector-pill" class="map-sector-pill">SECTOR 1/3</span>
+        <span id="map-sector-pill" class="map-sector-pill">제1막 · 0/7층</span>
         <div class="header-actions-inline">
           <span id="map-seed-label" class="resume-meta mono">-</span>
           <button id="btn-map-guide" class="btn-guide-mini" type="button">? 가이드</button>
         </div>
       </div>
 
+      <div id="map-story-card" class="map-story-card"></div>
       <div id="map-sector-theme" class="sector-theme-bar"></div>
 
       <div class="map-vitals-grid">
-        <div class="stat-card"><span class="stat-k">HP</span><strong id="map-hp" class="stat-v">60/60</strong></div>
-        <div class="stat-card"><span class="stat-k">CREDITS</span><strong id="map-credits" class="stat-v">80 CR</strong></div>
-        <div class="stat-card"><span class="stat-k">LUCK</span><strong id="map-luck" class="stat-v">0</strong></div>
-        <div class="stat-card"><span class="stat-k">DECK</span><strong id="map-deck-count" class="stat-v">8장</strong></div>
+        <div class="stat-card"><span class="stat-k">체력</span><strong id="map-hp" class="stat-v">60/60</strong></div>
+        <div class="stat-card"><span class="stat-k">자금</span><strong id="map-credits" class="stat-v">80 CR</strong></div>
+        <div class="stat-card"><span class="stat-k">행운</span><strong id="map-luck" class="stat-v">0</strong></div>
+        <div class="stat-card"><span class="stat-k">덱</span><strong id="map-deck-count" class="stat-v">8장</strong></div>
       </div>
 
       <div id="map-pilot-line" class="chassis-desc-box"></div>
@@ -135,14 +153,14 @@
       </div>
 
       <div class="map-legend">
-        <span>⚔ 전투</span><span>★ 엘리트</span><span>? 사건</span><span>$ 상점</span><span>+ 휴식</span><span>☠ 보스</span>
+        <span>⚔ 전투</span><span>★ 엘리트</span><span>? 이야기</span><span>$ 상점</span><span>+ 휴식</span><span>☠ 보스</span>
       </div>
 
       <ul id="map-chronicle" class="chronicle-list"></ul>
 
       <div class="action-row">
         <button id="btn-map-title" class="btn" type="button">타이틀로</button>
-        <button id="btn-map-abandon" class="btn btn-danger" type="button">런 포기</button>
+        <button id="btn-map-abandon" class="btn btn-danger" type="button">항해 포기</button>
       </div>
     </section>
 
@@ -254,6 +272,30 @@
         <button id="btn-onboarding-prev" class="btn" type="button" hidden>← 이전</button>
         <button id="btn-onboarding-next" class="btn btn-primary" type="button">다음 단계 →</button>
       </div>
+    </section>
+  </div>
+
+  <div id="story-modal" class="story-modal" role="dialog" aria-modal="true" aria-label="메인 스토리 대화" hidden>
+    <section id="story-stage" class="story-stage bg-sector-1">
+      <div class="story-top">
+        <span id="story-act-pill" class="story-act-pill">PROLOGUE</span>
+        <button id="btn-story-skip" class="btn btn-compact" type="button">건너뛰기</button>
+      </div>
+      <h2 id="story-title" class="story-title">서막</h2>
+      <div class="story-speaker-card">
+        <div id="story-portrait" class="story-portrait">◈</div>
+        <div class="story-speaker-meta">
+          <strong id="story-speaker-name" class="story-speaker-name">NOVA</strong>
+          <span id="story-speaker-role" class="story-speaker-role">함선 동행 인공지능</span>
+        </div>
+        <span id="story-progress" class="story-progress">1 / 4</span>
+      </div>
+      <div id="story-dialog-box" class="story-dialog-box" tabindex="0">
+        <p id="story-text" class="story-text"></p>
+        <div id="story-next-hint" class="story-next-hint">화면을 탭해 다음 대사 보기 ▼</div>
+      </div>
+      <div id="story-choices" class="story-choices" hidden></div>
+      <button id="btn-story-next" class="btn btn-primary" type="button">다음 대사 →</button>
     </section>
   </div>
 

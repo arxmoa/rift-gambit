@@ -3,6 +3,7 @@ import { recordRunToCodex, syncDiscoveryToCodex } from './core/codex.js';
 import { clampAscension, enterEndlessAbyss } from './core/endgame.js';
 import { pickEventForNode, resolveEventChoice } from './core/gambit.js';
 import { ensureSectorMap, selectMapNode } from './core/map-gen.js';
+import { getPendingStoryScene, resolveStoryScene } from './core/narrative.js';
 import { applyOnboardingDismiss, shouldShowOnboarding } from './core/onboarding.js';
 import { applyOriginSelection, rollOriginProfile } from './core/origin.js';
 import { applyRestAction, enterBattleReward, resolveBattleReward } from './core/rewards.js';
@@ -22,6 +23,7 @@ import { getNodeElements, renderOutcomeView, renderRestView, renderRewardView } 
 import { createOnboardingController, getOnboardingElements } from './ui/onboarding-view.js';
 import { getOriginElements, renderOriginScreen } from './ui/origin-view.js';
 import { getShellElements, renderTitleScreen, showPwaNotice, showTitleToast } from './ui/shell-view.js';
+import { createStoryController, getStoryElements } from './ui/story-view.js';
 
 const shellEls = getShellElements();
 const codexEls = getCodexElements();
@@ -43,12 +45,13 @@ let codexTab = 'endings';
 Audio.setMuted(prefs.muted);
 const urlParams = readRunParamsFromUrl();
 if (urlParams.ascension !== null) {
-  prefs = { ...prefs, ascension: urlParams.ascension };
+  prefs = { ...prefs, ascension: urlParams.ascension, storyMode: false };
   Store.savePrefs(prefs);
 }
 
 const tapAudio = () => { Audio.unlockAudio(); Audio.playUiTap(); };
 const guideController = createGuideController(getGuideElements(), { onTap: tapAudio });
+const storyController = createStoryController(getStoryElements(), { onTap: tapAudio });
 
 const battleController = createBattleController(battleEls, {
   initialAimMode: prefs.aimMode,
@@ -64,16 +67,9 @@ const battleController = createBattleController(battleEls, {
 const onboardingController = createOnboardingController(getOnboardingElements(), {
   onTap: tapAudio,
   getPrefs: () => prefs,
-  onPrefsChange(patch) {
-    prefs = { ...prefs, ...patch };
-    Store.savePrefs(prefs);
-    battleController.syncPrefs(prefs);
-  },
+  onPrefsChange(patch) { prefs = { ...prefs, ...patch }; Store.savePrefs(prefs); battleController.syncPrefs(prefs); },
   onReplayFromGuide() { guideController.close(); },
-  onDismiss({ dontShowAgain }) {
-    prefs = applyOnboardingDismiss(prefs, { dontShowAgain });
-    Store.savePrefs(prefs);
-  },
+  onDismiss({ dontShowAgain }) { prefs = applyOnboardingDismiss(prefs, { dontShowAgain }); Store.savePrefs(prefs); },
 });
 
 function hideAllScreens() {
@@ -82,15 +78,26 @@ function hideAllScreens() {
   originEls.originScreen.hidden = true;
   mapEls.screen.hidden = true;
   nodeEls.screen.hidden = true;
+  storyController.close();
   battleController.stop();
+}
+
+function renderTitle(toastMsg = '') {
+  const seed = shellEls.seedInput.value || urlParams.seed || (activeRun ? activeRun.seed : generateSeed());
+  renderTitleScreen(shellEls, activeRun, seed, {
+    ascension: prefs.ascension,
+    meta,
+    codex,
+    muted: prefs.muted,
+    storyMode: prefs.storyMode,
+  });
+  showTitleToast(shellEls, toastMsg);
 }
 
 function openTitle(toastMsg = '') {
   hideAllScreens();
   pendingEventOutcome = null;
-  const seed = urlParams.seed || (activeRun ? activeRun.seed : generateSeed());
-  renderTitleScreen(shellEls, activeRun, seed, { ascension: prefs.ascension, meta, codex, muted: prefs.muted });
-  showTitleToast(shellEls, toastMsg);
+  renderTitle(toastMsg);
 }
 
 function openCodex() {
@@ -101,9 +108,10 @@ function openCodex() {
 function startFreshRun(rawSeed) {
   const seed = sanitizeSeed(rawSeed) || generateSeed();
   shellEls.seedInput.value = seed;
-  activeRun = createInitialRun(seed, { ascension: prefs.ascension });
+  const effectiveAsc = prefs.storyMode ? 0 : prefs.ascension;
+  activeRun = createInitialRun(seed, { ascension: effectiveAsc, storyMode: prefs.storyMode });
   Store.saveRun(activeRun);
-  const draft = rollOriginProfile(activeRun.seed, 'ronin', 0, activeRun.ascension || 0);
+  const draft = rollOriginProfile(activeRun.seed, 'ronin', 0, effectiveAsc);
   originSession = { chassisId: 'ronin', rerollIndex: 0, draft, selectedPactId: draft.pacts[0].id };
   routeActiveRun();
 }
@@ -119,6 +127,7 @@ function openOriginRoll() {
   renderOriginScreen(originEls, originSession.draft, {
     rerollsLeft: activeRun.economy.rerolls,
     selectedPactId: originSession.selectedPactId,
+    storyMode: Boolean(activeRun.storyMode),
     onSelectChassis(nextChassisId) {
       Audio.playUiTap();
       const prevKind = originSession.draft.pacts.find((p) => p.id === originSession.selectedPactId)?.kind;
@@ -165,6 +174,16 @@ function routeActiveRun() {
     renderEventOutcomeView(nodeEls, pendingEventOutcome, () => { Audio.playUiTap(); pendingEventOutcome = null; routeActiveRun(); });
     return;
   }
+
+  const storyScene = getPendingStoryScene(activeRun);
+  if (storyScene) {
+    storyController.open(storyScene, (doneScene, choiceId) => {
+      const { run } = resolveStoryScene(activeRun, doneScene, choiceId);
+      commitAndRoute(run);
+    });
+    return;
+  }
+
   if (activeRun.phase === PHASES.MAP) {
     activeRun = ensureSectorMap(activeRun);
     Store.saveRun(activeRun);
@@ -177,9 +196,11 @@ function routeActiveRun() {
     return;
   }
   if (activeRun.phase === PHASES.BATTLE) {
+    const useTiming = activeRun.storyMode ? false : prefs.timingAssist;
+    battleController.syncPrefs({ timingAssist: useTiming, aimMode: prefs.aimMode });
     battleController.start(
       createBattleState(activeRun, {
-        timingAssist: prefs.timingAssist,
+        timingAssist: useTiming,
         strictDeck: true,
         animateEnemyTurn: true,
         nodeType: activeRun.activeNodeType || 'battle',
@@ -249,16 +270,18 @@ function commitAndRoute(nextRun) {
   routeActiveRun();
 }
 
-function setAscension(nextLevel) {
-  Audio.playUiTap();
-  prefs = { ...prefs, ascension: clampAscension(nextLevel) };
+function setStoryMode(nextStoryMode) {
+  tapAudio();
+  prefs = { ...prefs, storyMode: Boolean(nextStoryMode) };
   Store.savePrefs(prefs);
-  renderTitleScreen(shellEls, activeRun, shellEls.seedInput.value, { ascension: prefs.ascension, meta, codex, muted: prefs.muted });
+  renderTitle();
 }
 
+shellEls.btnModeStory.addEventListener('click', () => setStoryMode(true));
+shellEls.btnModeTactical.addEventListener('click', () => setStoryMode(false));
 shellEls.btnRandomSeed.addEventListener('click', () => { tapAudio(); shellEls.seedInput.value = generateSeed(); });
-shellEls.btnAscPrev.addEventListener('click', () => { Audio.unlockAudio(); setAscension(prefs.ascension - 1); });
-shellEls.btnAscNext.addEventListener('click', () => { Audio.unlockAudio(); setAscension(prefs.ascension + 1); });
+shellEls.btnAscPrev.addEventListener('click', () => { tapAudio(); prefs = { ...prefs, ascension: clampAscension(prefs.ascension - 1) }; Store.savePrefs(prefs); renderTitle(); });
+shellEls.btnAscNext.addEventListener('click', () => { tapAudio(); prefs = { ...prefs, ascension: clampAscension(prefs.ascension + 1) }; Store.savePrefs(prefs); renderTitle(); });
 shellEls.btnOpenCodex.addEventListener('click', () => { tapAudio(); openCodex(); });
 codexEls.btnClose.addEventListener('click', () => { Audio.playUiTap(); openTitle(); });
 shellEls.btnNewRun.addEventListener('click', () => { tapAudio(); startFreshRun(shellEls.seedInput.value); });
@@ -269,15 +292,15 @@ shellEls.btnToggleMute.addEventListener('click', () => {
   Audio.setMuted(prefs.muted);
   Store.savePrefs(prefs);
   if (!prefs.muted) tapAudio();
-  renderTitleScreen(shellEls, activeRun, shellEls.seedInput.value, { ascension: prefs.ascension, meta, codex, muted: prefs.muted });
+  renderTitle();
 });
 
 shellEls.btnShareSeed.addEventListener('click', async () => {
   tapAudio();
   const seed = sanitizeSeed(shellEls.seedInput.value) || generateSeed();
   shellEls.seedInput.value = seed;
-  const res = await copyChallengeLink(seed, prefs.ascension);
-  showTitleToast(shellEls, res.ok ? `챌린지 링크 복사 완료! (${seed} / A${prefs.ascension})` : res.url);
+  const res = await copyChallengeLink(seed, prefs.storyMode ? 0 : prefs.ascension);
+  showTitleToast(shellEls, res.ok ? `챌린지 링크 복사 완료! (${seed})` : res.url);
 });
 
 originEls.btnReroll.addEventListener('click', () => {
@@ -303,7 +326,5 @@ mapEls.btnTitle.addEventListener('click', () => { Audio.playUiTap(); openTitle()
 mapEls.btnAbandon.addEventListener('click', () => { Audio.playUiTap(); Store.clearRun(); activeRun = null; originSession = null; pendingEventOutcome = null; openTitle(); });
 
 initPwa((msg) => showPwaNotice(shellEls, msg));
-openTitle(urlParams.seed ? `챌린지 시드 로드됨: ${urlParams.seed}${urlParams.ascension !== null ? ` (A${urlParams.ascension})` : ''}` : '');
-if (shouldShowOnboarding(prefs, activeRun, codex)) {
-  onboardingController.open(0);
-}
+openTitle(urlParams.seed ? `챌린지 시드 로드됨: ${urlParams.seed}` : '');
+if (shouldShowOnboarding(prefs, activeRun, codex)) onboardingController.open(0);
