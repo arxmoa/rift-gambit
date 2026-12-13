@@ -1,7 +1,9 @@
+import { resolveBossMutation } from '../core/boss-mutation.js';
 import { MAP_ROWS, NODE_META, getMapNodeById, getSelectableNodeIds } from '../core/map-gen.js';
 import { evaluateChronicleProfile } from '../core/story.js';
 import { getChassisById } from '../data/chassis.js';
 import { getCurseById } from '../data/curses.js';
+import { getSectorTheme } from '../data/enemies.js';
 import { getFlawById, getQuirkById } from '../data/origin-pool.js';
 import { getRelicById } from '../data/relics.js';
 
@@ -13,6 +15,7 @@ export function getMapElements() {
     screen: document.getElementById('map-screen'),
     sectorPill: document.getElementById('map-sector-pill'),
     seedLabel: document.getElementById('map-seed-label'),
+    sectorTheme: document.getElementById('map-sector-theme'),
     hp: document.getElementById('map-hp'),
     credits: document.getElementById('map-credits'),
     luck: document.getElementById('map-luck'),
@@ -49,6 +52,7 @@ function addChip(container, text, cls = '', tooltip = '') {
 
 function renderChronicleStatus(container, run) {
   const profile = evaluateChronicleProfile(run);
+  const mutation = resolveBossMutation(run, run.sector);
   container.innerHTML = '';
 
   const head = document.createElement('div');
@@ -62,6 +66,12 @@ function renderChronicleStatus(container, run) {
   head.appendChild(routeEl);
   head.appendChild(tierEl);
   container.appendChild(head);
+
+  const mutEl = document.createElement('div');
+  mutEl.className = 'chronicle-tier';
+  const flagSuffix = mutation.flagNotes.length > 0 ? ` · 플래그 ${mutation.flagNotes.length}건` : '';
+  mutEl.textContent = `보스 변이 예고: [${mutation.badge}] ${mutation.name}${flagSuffix}`;
+  container.appendChild(mutEl);
 
   if (profile.activeChains.length > 0) {
     const strip = document.createElement('div');
@@ -78,9 +88,12 @@ function renderChronicleStatus(container, run) {
 }
 
 export function renderMapScreen(els, run, onSelectNode) {
+  const theme = getSectorTheme(run.sector);
   els.screen.hidden = false;
   els.sectorPill.textContent = `SECTOR ${run.sector}/${run.maxSectors} · FLOOR ${run.floor}/${MAP_ROWS}`;
   els.seedLabel.textContent = `SEED ${run.seed}`;
+  els.sectorTheme.textContent = `${theme.name} // 지형 기믹: ${theme.hazardName} — ${theme.gimmickDesc}`;
+  els.sectorTheme.style.setProperty('--sector-accent', theme.accent);
 
   els.hp.textContent = `${run.pilot.hp}/${run.pilot.maxHp}`;
   els.credits.textContent = `${run.economy.credits} CR`;

@@ -22,6 +22,7 @@ export function getBattleElements() {
     screen: document.getElementById('battle-screen'),
     title: document.getElementById('battle-title'),
     turn: document.getElementById('battle-turn'),
+    mutationBanner: document.getElementById('battle-mutation-banner'),
     hp: document.getElementById('battle-hp'),
     shield: document.getElementById('battle-shield'),
     ap: document.getElementById('battle-ap'),
@@ -138,7 +139,16 @@ export function createBattleController(els, options) {
     els.hp.textContent = `HP ${p.hp}/${p.maxHp}`;
     els.shield.textContent = `방어 ${p.shield}`;
     els.shield.classList.toggle('has-shield', p.shield > 0);
-    els.piles.textContent = `덱 ${state.deck.drawPile.length} · 버림 ${state.deck.discardPile.length} · 소멸 ${state.deck.exhaustPile.length}`;
+    els.piles.textContent = `${state.sectorTheme?.name || 'S1'} · 덱 ${state.deck.drawPile.length} · 버림 ${state.deck.discardPile.length} · 소멸 ${state.deck.exhaustPile.length}`;
+
+    const mut = state.bossMutation;
+    if (mut && (mut.id !== 'standard' || mut.flagNotes.length > 0)) {
+      els.mutationBanner.hidden = false;
+      const flagsText = mut.flagNotes.length > 0 ? ` // ${mut.flagNotes.join(' · ')}` : '';
+      els.mutationBanner.textContent = `[${mut.badge}] ${mut.name}: ${mut.desc}${flagsText}`;
+    } else {
+      els.mutationBanner.hidden = true;
+    }
 
     els.ap.innerHTML = '';
     for (let i = 0; i < p.energyMax; i += 1) {
@@ -173,7 +183,7 @@ export function createBattleController(els, options) {
       els.resultMeta.textContent = win
         ? `${state.turn}턴 · Perfect ${m.perfectTimings} · 도탄 ${m.bankShots} · 연쇄 ${m.chainHits} · +${state.creditsReward} CR`
         : `${state.turn}턴 생존 · 누적 피해 ${m.totalDamageDealt}`;
-      els.btnContinue.textContent = win ? '보상 수령 → 맵 복귀' : '타이틀로 돌아가기';
+      els.btnContinue.textContent = win ? '보상 수령 → 맵 복귀' : '엔딩 리포트 확인';
     }
   }
 
