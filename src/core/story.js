@@ -1,3 +1,4 @@
+import { DEFEAT_ENDING, getEndingById } from '../data/endings.js';
 import { STORY_CHAINS, getFlagLabel } from '../data/story-chains.js';
 import { createRng } from './rng.js';
 import { addChronicleEntry } from './run-state.js';
@@ -8,25 +9,25 @@ export const CHRONICLE_ROUTES = Object.freeze({
   order: Object.freeze({
     axis: 'order',
     title: '질서 항로 · 연방 프로토콜',
-    endingTitle: '연방 질서 복원선',
+    endingTitle: '질서의 수호자 · 연방 재건',
     tone: 'order',
   }),
   chaos: Object.freeze({
     axis: 'chaos',
     title: '혼돈 항로 · 무법 용병선',
-    endingTitle: '자유 용병 독립선',
+    endingTitle: '혼돈의 패왕 · 자유 항로',
     tone: 'chaos',
   }),
   rift: Object.freeze({
     axis: 'rift',
     title: '심연 항로 · 균열 공명선',
-    endingTitle: '심연 각성 동조선',
+    endingTitle: '심연의 화신 · 차원 동화',
     tone: 'rift',
   }),
   balanced: Object.freeze({
     axis: 'balanced',
     title: '균형 항로 · 미결정 궤적',
-    endingTitle: '경계선 생존 귀환',
+    endingTitle: '경계선의 방랑자 · 미지의 귀환',
     tone: 'balanced',
   }),
 });
@@ -161,4 +162,28 @@ export function evaluateChronicleProfile(run) {
     completedChains,
     storyArcFlags,
   };
+}
+
+export function resolveRunEnding(run) {
+  if (!run || run.phase === 'DEFEAT') {
+    return DEFEAT_ENDING;
+  }
+
+  const profile = evaluateChronicleProfile(run);
+  const a = run.alignment || { order: 0, chaos: 0, rift: 0 };
+  const allThreeBalanced = (a.order || 0) >= 2 && (a.chaos || 0) >= 2 && (a.rift || 0) >= 2;
+
+  if (allThreeBalanced && profile.storyArcFlags.length >= 2) {
+    return getEndingById('ending-chronicle-sovereign');
+  }
+  if (profile.dominantAxis === 'order' && (a.order || 0) >= 3) {
+    return getEndingById('ending-order-bastion');
+  }
+  if (profile.dominantAxis === 'chaos' && (a.chaos || 0) >= 3) {
+    return getEndingById('ending-chaos-freebooter');
+  }
+  if (profile.dominantAxis === 'rift' && (a.rift || 0) >= 3) {
+    return getEndingById('ending-rift-ascendant');
+  }
+  return getEndingById('ending-drifter-horizon');
 }

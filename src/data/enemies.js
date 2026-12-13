@@ -1,7 +1,20 @@
+export {
+  BOSS_ENCOUNTERS,
+  ELITE_ENCOUNTERS,
+  SECTOR1_ENCOUNTERS,
+  SECTOR2_ENCOUNTERS,
+  SECTOR3_ENCOUNTERS,
+  SECTOR_THEMES,
+  getSectorTheme,
+  pickEncounterForNode,
+} from './encounters.js';
+
 export const ENEMY_ARCHETYPES = Object.freeze({
+  // --- Sector 1 Normal & Elite ---
   stalker: Object.freeze({
     id: 'stalker',
     name: '추적 드론',
+    sector: 1,
     shape: 'diamond',
     maxHp: 26,
     radius: 16,
@@ -15,6 +28,7 @@ export const ENEMY_ARCHETYPES = Object.freeze({
   lancer: Object.freeze({
     id: 'lancer',
     name: '저격 랜서',
+    sector: 1,
     shape: 'triangle',
     maxHp: 22,
     radius: 15,
@@ -28,6 +42,7 @@ export const ENEMY_ARCHETYPES = Object.freeze({
   bulwark: Object.freeze({
     id: 'bulwark',
     name: '중장갑 파수병',
+    sector: 1,
     shape: 'hexagon',
     maxHp: 38,
     radius: 20,
@@ -38,9 +53,25 @@ export const ENEMY_ARCHETYPES = Object.freeze({
     moveRange: 36,
     intentCycle: ['guard', 'slam', 'slam'],
   }),
+  splitter: Object.freeze({
+    id: 'splitter',
+    name: '분열 공명체',
+    sector: 1,
+    shape: 'pentagon',
+    maxHp: 28,
+    radius: 16,
+    mass: 0.85,
+    color: '#fb7185',
+    attackDamage: 9,
+    guardGain: 4,
+    moveRange: 54,
+    intentCycle: ['reposition', 'lunge', 'guard'],
+  }),
   reaver: Object.freeze({
     id: 'reaver',
     name: '정예 약탈기',
+    sector: 1,
+    tier: 'elite',
     shape: 'diamond',
     maxHp: 46,
     radius: 19,
@@ -51,9 +82,118 @@ export const ENEMY_ARCHETYPES = Object.freeze({
     moveRange: 72,
     intentCycle: ['lunge', 'snipe', 'guard'],
   }),
+
+  // --- Sector 2 Normal & Elite ---
+  'prism-weaver': Object.freeze({
+    id: 'prism-weaver',
+    name: '프리즘 직조기',
+    sector: 2,
+    shape: 'triangle',
+    maxHp: 27,
+    radius: 16,
+    mass: 0.95,
+    color: '#38bdf8',
+    attackDamage: 9,
+    guardGain: 5,
+    moveRange: 40,
+    intentCycle: ['shield-all', 'snipe', 'reposition'],
+  }),
+  rammer: Object.freeze({
+    id: 'rammer',
+    name: '돌격 파쇄기',
+    sector: 2,
+    shape: 'diamond',
+    maxHp: 36,
+    radius: 18,
+    mass: 1.45,
+    color: '#f59e0b',
+    attackDamage: 13,
+    guardGain: 5,
+    moveRange: 76,
+    intentCycle: ['slam', 'lunge', 'slam'],
+  }),
+  siphon: Object.freeze({
+    id: 'siphon',
+    name: '에너지 흡혈기',
+    sector: 2,
+    shape: 'pentagon',
+    maxHp: 30,
+    radius: 16,
+    mass: 1.0,
+    color: '#e879f9',
+    attackDamage: 10,
+    guardGain: 5,
+    moveRange: 48,
+    intentCycle: ['drain', 'guard', 'drain'],
+  }),
+  'aegis-elite': Object.freeze({
+    id: 'aegis-elite',
+    name: '정예 수호기갑',
+    sector: 2,
+    tier: 'elite',
+    shape: 'hexagon',
+    maxHp: 56,
+    radius: 21,
+    mass: 1.75,
+    color: '#34d399',
+    attackDamage: 14,
+    guardGain: 8,
+    moveRange: 40,
+    intentCycle: ['shield-all', 'slam', 'guard'],
+  }),
+
+  // --- Sector 3 Normal & Elite ---
+  'void-stalker': Object.freeze({
+    id: 'void-stalker',
+    name: '공허 추적자',
+    sector: 3,
+    shape: 'diamond',
+    maxHp: 34,
+    radius: 16,
+    mass: 0.95,
+    color: '#c084fc',
+    attackDamage: 13,
+    guardGain: 5,
+    moveRange: 74,
+    intentCycle: ['lunge', 'rift-pulse', 'reposition'],
+  }),
+  'gravity-monk': Object.freeze({
+    id: 'gravity-monk',
+    name: '중력 사제',
+    sector: 3,
+    shape: 'octagon',
+    maxHp: 36,
+    radius: 18,
+    mass: 1.3,
+    color: '#818cf8',
+    attackDamage: 11,
+    guardGain: 7,
+    moveRange: 34,
+    intentCycle: ['shield-all', 'drain', 'rift-pulse'],
+  }),
+  'abyss-executor': Object.freeze({
+    id: 'abyss-executor',
+    name: '정예 심연 집행자',
+    sector: 3,
+    tier: 'elite',
+    shape: 'octagon',
+    maxHp: 64,
+    radius: 21,
+    mass: 1.65,
+    color: '#f43f5e',
+    attackDamage: 16,
+    guardGain: 8,
+    moveRange: 56,
+    intentCycle: ['slam', 'drain', 'rift-pulse'],
+  }),
+});
+
+export const BOSS_ARCHETYPES = Object.freeze({
   warden: Object.freeze({
     id: 'warden',
-    name: '섹터 감시자',
+    name: '궤도 감시자 알파',
+    sector: 1,
+    tier: 'boss',
     shape: 'hexagon',
     maxHp: 78,
     radius: 24,
@@ -63,6 +203,36 @@ export const ENEMY_ARCHETYPES = Object.freeze({
     guardGain: 10,
     moveRange: 42,
     intentCycle: ['slam', 'guard', 'snipe', 'slam'],
+  }),
+  'prism-arbiter': Object.freeze({
+    id: 'prism-arbiter',
+    name: '프리즘 심판관 베타',
+    sector: 2,
+    tier: 'boss',
+    shape: 'octagon',
+    maxHp: 96,
+    radius: 25,
+    mass: 2.25,
+    color: '#38bdf8',
+    attackDamage: 16,
+    guardGain: 10,
+    moveRange: 48,
+    intentCycle: ['shield-all', 'snipe', 'slam', 'drain'],
+  }),
+  'abyss-sovereign': Object.freeze({
+    id: 'abyss-sovereign',
+    name: '심연 군주 오메가',
+    sector: 3,
+    tier: 'boss',
+    shape: 'octagon',
+    maxHp: 118,
+    radius: 27,
+    mass: 2.5,
+    color: '#c084fc',
+    attackDamage: 18,
+    guardGain: 12,
+    moveRange: 44,
+    intentCycle: ['rift-pulse', 'drain', 'slam', 'shield-all'],
   }),
 });
 
@@ -76,136 +246,29 @@ export const HAZARD_SPECS = Object.freeze({
     blastKnockback: 420,
     color: '#fb923c',
   }),
+  bumper: Object.freeze({
+    type: 'bumper',
+    name: '프리즘 범퍼',
+    radius: 18,
+    shockDamage: 6,
+    bounceSpeedMin: 220,
+    color: '#22d3ee',
+  }),
+  'gravity-core': Object.freeze({
+    type: 'gravity-core',
+    name: '중력 코어',
+    radius: 16,
+    pullRadius: 118,
+    pulseDamage: 5,
+    pullStep: 42,
+    color: '#a78bfa',
+  }),
 });
 
-export const SECTOR1_ENCOUNTERS = Object.freeze([
-  Object.freeze({
-    id: 's1-patrol',
-    name: '외곽 정찰대',
-    creditsReward: 32,
-    enemies: [
-      { archetype: 'stalker', x: 110, y: 120 },
-      { archetype: 'lancer', x: 255, y: 108 },
-      { archetype: 'stalker', x: 185, y: 175 },
-    ],
-    hazards: [{ type: 'barrel', x: 180, y: 115 }],
-  }),
-  Object.freeze({
-    id: 's1-vanguard',
-    name: '방벽 돌파조',
-    creditsReward: 38,
-    enemies: [
-      { archetype: 'bulwark', x: 180, y: 125 },
-      { archetype: 'lancer', x: 92, y: 98 },
-      { archetype: 'lancer', x: 268, y: 98 },
-    ],
-    hazards: [
-      { type: 'barrel', x: 122, y: 170 },
-      { type: 'barrel', x: 238, y: 170 },
-    ],
-  }),
-  Object.freeze({
-    id: 's1-crossfire',
-    name: '교차 사격망',
-    creditsReward: 44,
-    enemies: [
-      { archetype: 'stalker', x: 96, y: 162 },
-      { archetype: 'stalker', x: 264, y: 162 },
-      { archetype: 'bulwark', x: 180, y: 96 },
-      { archetype: 'lancer', x: 180, y: 188 },
-    ],
-    hazards: [{ type: 'barrel', x: 180, y: 142 }],
-  }),
-]);
-
-export const ELITE_ENCOUNTERS = Object.freeze([
-  Object.freeze({
-    id: 'elite-hunters',
-    name: '정예 사냥꾼 편대',
-    creditsReward: 62,
-    enemies: [
-      { archetype: 'reaver', x: 180, y: 122 },
-      { archetype: 'lancer', x: 94, y: 118 },
-      { archetype: 'stalker', x: 266, y: 150 },
-    ],
-    hazards: [
-      { type: 'barrel', x: 128, y: 168 },
-      { type: 'barrel', x: 232, y: 118 },
-    ],
-  }),
-  Object.freeze({
-    id: 'elite-bastion',
-    name: '정예 철벽 수비대',
-    creditsReward: 68,
-    enemies: [
-      { archetype: 'reaver', x: 115, y: 125 },
-      { archetype: 'bulwark', x: 245, y: 125 },
-      { archetype: 'lancer', x: 180, y: 182 },
-    ],
-    hazards: [{ type: 'barrel', x: 180, y: 126 }],
-  }),
-]);
-
-export const BOSS_ENCOUNTERS = Object.freeze([
-  Object.freeze({
-    id: 'boss-s1-warden',
-    name: 'BOSS // 궤도 감시자 알파',
-    creditsReward: 95,
-    enemies: [
-      { archetype: 'warden', x: 180, y: 118 },
-      { archetype: 'lancer', x: 92, y: 158 },
-      { archetype: 'stalker', x: 268, y: 158 },
-    ],
-    hazards: [
-      { type: 'barrel', x: 122, y: 116 },
-      { type: 'barrel', x: 238, y: 116 },
-    ],
-  }),
-  Object.freeze({
-    id: 'boss-s2-warden',
-    name: 'BOSS // 균열 집행관 베타',
-    creditsReward: 115,
-    enemies: [
-      { archetype: 'warden', x: 180, y: 112 },
-      { archetype: 'reaver', x: 96, y: 154 },
-      { archetype: 'bulwark', x: 264, y: 154 },
-    ],
-    hazards: [
-      { type: 'barrel', x: 180, y: 176 },
-      { type: 'barrel', x: 108, y: 96 },
-    ],
-  }),
-  Object.freeze({
-    id: 'boss-s3-warden',
-    name: 'BOSS // 심연 중추 오메가',
-    creditsReward: 140,
-    enemies: [
-      { archetype: 'warden', x: 180, y: 110 },
-      { archetype: 'reaver', x: 94, y: 142 },
-      { archetype: 'reaver', x: 266, y: 142 },
-    ],
-    hazards: [
-      { type: 'barrel', x: 126, y: 184 },
-      { type: 'barrel', x: 234, y: 184 },
-    ],
-  }),
-]);
-
 export function getEnemyArchetype(id) {
-  return ENEMY_ARCHETYPES[id] || ENEMY_ARCHETYPES.stalker;
+  return ENEMY_ARCHETYPES[id] || BOSS_ARCHETYPES[id] || ENEMY_ARCHETYPES.stalker;
 }
 
-export function pickEncounterForNode(nodeType, sector = 1, floor = 0, explicitIndex = null) {
-  if (nodeType === 'boss') {
-    const idx = Math.max(0, Math.min(BOSS_ENCOUNTERS.length - 1, sector - 1));
-    return BOSS_ENCOUNTERS[idx];
-  }
-  if (nodeType === 'elite') {
-    const idx = (sector + floor) % ELITE_ENCOUNTERS.length;
-    return ELITE_ENCOUNTERS[idx];
-  }
-  const idx = Number.isInteger(explicitIndex)
-    ? explicitIndex % SECTOR1_ENCOUNTERS.length
-    : (floor + sector - 1) % SECTOR1_ENCOUNTERS.length;
-  return SECTOR1_ENCOUNTERS[idx];
+export function getHazardSpec(type) {
+  return HAZARD_SPECS[type] || HAZARD_SPECS.barrel;
 }
