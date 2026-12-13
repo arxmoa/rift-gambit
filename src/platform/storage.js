@@ -12,6 +12,7 @@ const DEFAULT_PREFS = Object.freeze({
   timingAssist: true,
   aimMode: 'pull',
   ascension: 0,
+  storyMode: true,
   onboardingSeen: false,
 });
 
@@ -75,6 +76,7 @@ export function loadPrefs() {
       timingAssist: parsed.timingAssist !== false,
       aimMode: parsed.aimMode === 'push' ? 'push' : 'pull',
       ascension: clampAscension(parsed.ascension || 0),
+      storyMode: parsed.storyMode !== false,
       onboardingSeen: Boolean(parsed.onboardingSeen),
     };
   } catch {

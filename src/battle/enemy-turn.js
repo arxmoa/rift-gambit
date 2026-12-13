@@ -26,9 +26,10 @@ export function applyTurnStartHooks(state) {
     state.hookSources
   );
   const p = state.player;
-  if (res.payload.shieldGain > 0) {
-    p.shield += res.payload.shieldGain;
-    addPopup(state, p.x, p.y - 26, `방어 +${res.payload.shieldGain}`, '#34d399', 12);
+  const totalShield = (res.payload.shieldGain || 0) + (state.storyTurnShield || 0);
+  if (totalShield > 0) {
+    p.shield += totalShield;
+    addPopup(state, p.x, p.y - 26, `방어 +${totalShield}`, '#34d399', 12);
   }
   if (res.payload.energyGain > 0) {
     p.energy += res.payload.energyGain;

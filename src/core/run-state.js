@@ -41,11 +41,13 @@ export function createInitialRun(rawSeed, options = {}) {
   const seed = sanitizeSeed(rawSeed) || generateSeed();
   const now = options.now || new Date().toISOString();
   const ascension = clampAscension(options.ascension || 0);
+  const storyMode = Boolean(options.storyMode);
 
   return {
     schemaVersion: SCHEMA_VERSION,
     seed,
     phase: PHASES.ORIGIN_ROLL,
+    storyMode,
     ascension,
     endless: false,
     endlessDepth: 0,
@@ -56,6 +58,7 @@ export function createInitialRun(rawSeed, options = {}) {
     activeNodeType: null,
     pendingReward: null,
     seenEventIds: [],
+    seenStoryIds: [],
     pilot: {
       chassisId: null,
       hp: 60,
@@ -88,7 +91,7 @@ export function createInitialRun(rawSeed, options = {}) {
       {
         at: now,
         tag: 'SYSTEM',
-        text: `시드 ${seed} (승천 A${ascension})로 차원 탐색 런을 초기화했습니다.`,
+        text: `시드 ${seed} (${storyMode ? '스토리 모드' : `전술 A${ascension}`})로 항해를 시작했습니다.`,
       },
     ],
     stats: {

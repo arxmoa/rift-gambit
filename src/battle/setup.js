@@ -1,6 +1,7 @@
 import { resolveBossMutation } from '../core/boss-mutation.js';
 import { getAscensionProfile, getEndlessScaling } from '../core/endgame.js';
 import { collectRunHookSources } from '../core/hook-sources.js';
+import { getStoryModeMods } from '../core/narrative.js';
 import { createRng } from '../core/rng.js';
 import { getChassisById } from '../data/chassis.js';
 import {
@@ -36,10 +37,11 @@ export function createBattleState(run, options = {}) {
   const bossMutation = nodeType === 'boss' ? resolveBossMutation(run, sector) : null;
   const asc = getAscensionProfile(run.ascension || 0);
   const endless = getEndlessScaling(sector, run.maxSectors || 3);
+  const storyMods = getStoryModeMods(run);
 
   const effectiveSector = Math.min(3, sector);
   const sectorScale = 1 + Math.max(0, effectiveSector - 1) * 0.16;
-  const totalHpScale = sectorScale * asc.enemyHpMult * endless.hpMult;
+  const totalHpScale = sectorScale * asc.enemyHpMult * endless.hpMult * storyMods.enemyHpMult;
   const globalAttackBonus = asc.enemyAttackBonus + endless.attackBonus;
 
   const rng = createRng(run.seed, `battle:s${sector}:f${run.floor}:${encounter.id}`);
@@ -122,6 +124,8 @@ export function createBattleState(run, options = {}) {
     sector,
     ascension: asc.level,
     endlessDepth: endless.depth,
+    storyMode: storyMods.active,
+    storyTurnShield: storyMods.turnStartShield,
     sectorTheme,
     bossMutation,
     creditsReward: baseCredits,
@@ -130,7 +134,7 @@ export function createBattleState(run, options = {}) {
     rng,
     chassisId: chassis.id,
     hookSources: collectRunHookSources(run),
-    timingAssist: Boolean(options.timingAssist),
+    timingAssist: storyMods.active ? false : Boolean(options.timingAssist),
     strictDeck: Boolean(options.strictDeck),
     animateEnemyTurn: Boolean(options.animateEnemyTurn),
     enemyTurnQueue: null,
