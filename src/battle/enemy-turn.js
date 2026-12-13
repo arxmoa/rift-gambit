@@ -50,7 +50,7 @@ export function planEnemyIntents(state) {
     if (state.turn === 1 && e.openingGuard) kind = 'guard';
 
     const ang = Math.atan2(p.y - e.y, p.x - e.x);
-    const atk = arch.attackDamage + (e.attackBonus || 0);
+    const atk = Math.max(4, arch.attackDamage + (e.attackBonus || 0));
 
     if (kind === 'guard') {
       const value = arch.guardGain;

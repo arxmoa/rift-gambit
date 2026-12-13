@@ -30,7 +30,7 @@ Compact index of files, responsibilities, and coupled files for coding and audit
 | `src/data/chassis.js` | 3 playable chassis specs (Ronin, Volt, Aegis), variance bounds, starter decks | `src/core/origin.js`, `src/data/cards.js` |
 | `src/data/origin-pool.js` | Weighted quirks (10), flaws (6), and Neow-style starting pacts (6) | `src/core/origin.js`, `src/core/hook-sources.js` |
 | `src/data/enemies.js` | 12 enemy archetypes, 3 capital-ship bosses (`radius 30-33`), `shipClass`, 3 hazard specs | `src/battle/enemy-ships.js`, `tests/visual-anim.test.mjs` |
-| `src/data/encounters.js` | 3 sector themes, rotating Endless support, 9 normal / 3 elite / 3 boss fights | `src/data/enemies.js`, `src/battle/setup.js` |
+| `src/data/encounters.js` | 3 sector themes, floor-ramped 2→5 ship flagship+escort formations, 15 encounters | `src/battle/setup.js`, `tests/encounter-balance.test.mjs` |
 | `src/data/endings.js` | 5 victory multi-endings (`END-01`~`END-05`) & defeat epilogue | `src/core/story.js`, `src/ui/node-view.js` |
 | `src/data/events*.js` | 15 standalone `?` events (`events-a`, `events-b`, `events`) | `src/core/gambit.js` |
 | `src/data/story-chains*.js` | 10 branching story chains (30 prelude/sequel events) + Korean flag labels | `src/core/story.js` |
@@ -42,4 +42,4 @@ Compact index of files, responsibilities, and coupled files for coding and audit
 | `src/platform/*` | `storage.js`, `pwa.js`, `audio.js`, `share.js` | `src/main.js`, `sw.js` |
 | `src/ui/*` | DOM views: `shell`, `codex`, `guide`, `onboarding`, `origin`, `map`, `node`, `event-shop`, `battle-hud`, `battle` | `index.html`, `src/main.js` |
 | `scripts/verify.mjs` | Static guard: JS syntax, 300-line budget, SW assets, DOM IDs | `index.html`, `sw.js`, `src/**` |
-| `tests/*.test.mjs` | 14 Node test suites (`core`..`onboarding`, `visual-anim`) | `src/**` |
+| `tests/*.test.mjs` | 15 Node test suites (`core`..`visual-anim`, `encounter-balance`) | `src/**` |

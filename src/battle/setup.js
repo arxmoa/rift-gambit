@@ -50,15 +50,24 @@ export function createBattleState(run, options = {}) {
   const enemies = encounter.enemies.map((spec, i) => {
     const arch = getEnemyArchetype(spec.archetype);
     const isBossUnit = arch.tier === 'boss';
-    const hpMult = isBossUnit && bossMutation ? bossMutation.hpMult : 1;
-    const scaledHp = Math.max(12, Math.round(arch.maxHp * totalHpScale * hpMult));
+    const hpMult = (isBossUnit && bossMutation ? bossMutation.hpMult : 1) * (spec.hpMult || 1);
+    const scaledHp = Math.max(10, Math.round(arch.maxHp * totalHpScale * hpMult));
     const bossShield = isBossUnit
       ? (bossMutation ? bossMutation.startShield : 0) + asc.bossStartShield + endless.bossShieldBonus
       : 0;
+    const radius = Math.max(11, arch.radius + (spec.radiusDelta || 0));
+    const mass = Math.max(0.65, Number((arch.mass * (spec.massMult || 1)).toFixed(2)));
+    const attackBonus =
+      globalAttackBonus +
+      (spec.attackDelta || 0) +
+      (isBossUnit && bossMutation ? bossMutation.attackBonus : 0);
+    const cycleOffset = Number.isInteger(spec.cycleOffset) ? spec.cycleOffset : i;
+
     return {
       id: `e-${i + 1}`,
       archetype: arch.id,
       tier: arch.tier || 'normal',
+      role: spec.role || (isBossUnit ? 'boss' : 'core'),
       shipClass: arch.shipClass || (isBossUnit ? 'boss' : 'interceptor'),
       name: arch.name,
       shape: arch.shape,
@@ -68,19 +77,19 @@ export function createBattleState(run, options = {}) {
       vy: 0,
       animOffsetX: 0,
       animOffsetY: 0,
-      radius: arch.radius,
-      mass: arch.mass,
+      radius,
+      mass,
       color: arch.color,
       hp: scaledHp,
       maxHp: scaledHp,
       shield: bossShield,
-      attackBonus: globalAttackBonus + (isBossUnit && bossMutation ? bossMutation.attackBonus : 0),
+      attackBonus,
       intentCycle: isBossUnit && bossMutation && bossMutation.intentCycle ? bossMutation.intentCycle : null,
       openingGuard: Boolean(isBossUnit && bossMutation && bossMutation.openingGuard),
       mark: 0,
       vulnerable: 0,
       hitFlash: 0,
-      cycleOffset: i,
+      cycleOffset,
       intent: null,
     };
   });
@@ -103,10 +112,12 @@ export function createBattleState(run, options = {}) {
 
   const depthTag = endless.isEndless ? ` [심연 D${endless.depth}]` : '';
   const ascTag = asc.level > 0 ? ` [${asc.code}]` : '';
+  const formTag = encounter.formation ? ` (${encounter.formation})` : '';
 
   const state = {
     encounterId: encounter.id,
     encounterName: `${encounter.name}${depthTag}`,
+    formation: encounter.formation || '',
     nodeType,
     sector,
     ascension: asc.level,
@@ -168,7 +179,7 @@ export function createBattleState(run, options = {}) {
     logs: [
       bossMutation && bossMutation.id !== 'standard'
         ? `[${encounter.name}${depthTag}${ascTag}] 보스 변이 발동: ${bossMutation.name}!`
-        : `[${encounter.name}${depthTag}${ascTag}] ${sectorTheme.name} 교전 개시 (${sectorTheme.hazardName})`,
+        : `[${encounter.name}${formTag}${depthTag}${ascTag}] ${sectorTheme.name} 교전 개시`,
     ],
   };
 
