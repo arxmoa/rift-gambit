@@ -2,7 +2,7 @@ import { HOOK_EVENTS, runHook } from '../core/hooks.js';
 import { computeGambitChance } from '../core/origin.js';
 import { getCardById } from '../data/cards.js';
 import { drawCards, findCardInHand, pickFirstActionCardUid, removeCardFromHand } from './deck.js';
-import { addParticles, addPopup, addRing, addSlash, logBattle, queueSound } from './fx.js';
+import { addBeam, addParticles, addPopup, addRing, addSlash, logBattle, queueSound } from './fx.js';
 import { ARENA, PHYSICS, clamp, distToSegmentSq } from './physics.js';
 import { dealDamageToEnemy } from './resolver.js';
 import { createTimingPrompt } from './timing.js';
@@ -197,6 +197,7 @@ export function fireAimShotCard(state, cardUid, dirX, dirY, hazardHook) {
 
   const endX = clamp(p.x + nx * 460, ARENA.pad, ARENA.width - ARENA.pad);
   const endY = clamp(p.y + ny * 460, ARENA.pad, ARENA.height - ARENA.pad);
+  addBeam(state, p.x, p.y, endX, endY, pm.ignoreShield ? '#38bdf8' : '#fbbf24', (pm.pierce || 1) > 1 ? 7 : 5.5, 0.26);
   addSlash(state, (p.x + endX) * 0.5, (p.y + endY) * 0.5, ang, '#fbbf24');
   queueSound(state, 'hit');
 
@@ -219,6 +220,7 @@ export function fireAimShotCard(state, cardUid, dirX, dirY, hazardHook) {
       for (const other of state.enemies) {
         if (other.hp <= 0 || other.id === target.id) continue;
         if (Math.hypot(other.x - target.x, other.y - target.y) <= pm.splashRadius + other.radius) {
+          addBeam(state, target.x, target.y, other.x, other.y, '#fde047', 4, 0.22);
           dealDamageToEnemy(state, other, pm.splashDamage, '연쇄');
           if (pm.vulnerableOnHit && other.hp > 0) other.vulnerable = (other.vulnerable || 0) + pm.vulnerableOnHit;
         }
@@ -309,18 +311,23 @@ export function applyStrikePerfectBonus(state, timing) {
       .filter((e) => e.hp > 0 && e.id !== target.id)
       .sort((a, b) => Math.hypot(a.x - target.x, a.y - target.y) - Math.hypot(b.x - target.x, b.y - target.y))[0];
     if (next && Math.hypot(next.x - target.x, next.y - target.y) <= (pf.chainRange || 140)) {
+      addBeam(state, target.x, target.y, next.x, next.y, '#fde047', 4.5, 0.24);
       dealDamageToEnemy(state, next, Math.round(pf.chainDamage * mult), '감전');
     }
   }
   if (pf.extraPierceDamage && payload.overflowTargetId) {
     const second = state.enemies.find((e) => e.id === payload.overflowTargetId && e.hp > 0);
-    if (second) dealDamageToEnemy(state, second, Math.round(pf.extraPierceDamage * mult), '관통');
+    if (second) {
+      if (target) addBeam(state, target.x, target.y, second.x, second.y, '#38bdf8', 4.5, 0.22);
+      dealDamageToEnemy(state, second, Math.round(pf.extraPierceDamage * mult), '관통');
+    }
   }
   if (pf.extraSplashDamage && target) {
     const rad = card.params?.splashRadius || 130;
     for (const other of state.enemies) {
       if (other.hp <= 0 || other.id === target.id) continue;
       if (Math.hypot(other.x - target.x, other.y - target.y) <= rad + other.radius) {
+        addBeam(state, target.x, target.y, other.x, other.y, '#fbbf24', 3.5, 0.2);
         dealDamageToEnemy(state, other, Math.round(pf.extraSplashDamage * mult), '과충전');
       }
     }

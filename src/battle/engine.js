@@ -1,7 +1,12 @@
 import { getCardById } from '../data/cards.js';
 import { applyStrikePerfectBonus, fireAimShotCard, playInstantCard } from './card-actions.js';
 import { findCardInHand, pickFirstActionCardUid, removeCardFromHand } from './deck.js';
-import { finishEnemyTurn, getIncomingAttackTotal, planEnemyIntents } from './enemy-turn.js';
+import {
+  finishEnemyTurn,
+  getIncomingAttackTotal,
+  planEnemyIntents,
+  stepEnemyTurnSequence,
+} from './enemy-turn.js';
 import { addPopup, addRing, logBattle, queueSound, tickFx } from './fx.js';
 import { PHYSICS, clamp, stepKineticPhysics } from './physics.js';
 import { PHYSICS_HOOKS, applyBattleOutcomeToRun, finalizeActiveAction } from './resolver.js';
@@ -164,6 +169,10 @@ export function stepBattle(state, rawDt) {
   tickFx(state, rawDt);
   if (state.phase === BATTLE_PHASES.GUARD_TIMING && state.timing) {
     if (tickTimingPrompt(state.timing, rawDt) === 'expired') finishEnemyTurn(state, false);
+    return;
+  }
+  if (state.phase === BATTLE_PHASES.ENEMY_TURN && state.enemyTurnQueue) {
+    stepEnemyTurnSequence(state, rawDt);
     return;
   }
   if (state.fx.hitstop > 0) {
