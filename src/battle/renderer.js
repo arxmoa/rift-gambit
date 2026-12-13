@@ -1,8 +1,9 @@
 import { computeAimShotPreview } from './card-actions.js';
+import { drawEnemyShip } from './enemy-ships.js';
 import { getSelectedCardDef } from './engine.js';
 import { drawBattleFx, drawHazards, drawTimingPrompt } from './fx-renderer.js';
 import { ARENA, PHYSICS, clamp, computeTrajectoryPreview, distToSegmentSq } from './physics.js';
-import { drawEnemyShip, drawPlayerShip, drawStarfield } from './ships.js';
+import { drawPlayerShip, drawStarfield } from './ships.js';
 
 export function computeKnockbackPreview(state, preview, card) {
   const out = [];

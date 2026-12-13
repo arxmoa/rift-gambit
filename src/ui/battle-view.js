@@ -20,6 +20,7 @@ export function getBattleElements() {
     turn: document.getElementById('battle-turn'),
     mutationBanner: document.getElementById('battle-mutation-banner'),
     hp: document.getElementById('battle-hp'),
+    hpFill: document.getElementById('battle-hp-fill'),
     shield: document.getElementById('battle-shield'),
     ap: document.getElementById('battle-ap'),
     piles: document.getElementById('battle-piles'),
@@ -101,9 +102,18 @@ export function createBattleController(els, options) {
 
     const prevPhase = state.phase;
     const prevHandLen = state.deck.hand.length;
+    const prevHp = state.player.hp;
+    const prevShield = state.player.shield;
     stepBattle(state, dt);
     flushSfx();
-    if (state.phase !== prevPhase || state.deck.hand.length !== prevHandLen) syncHud();
+    if (
+      state.phase !== prevPhase ||
+      state.deck.hand.length !== prevHandLen ||
+      state.player.hp !== prevHp ||
+      state.player.shield !== prevShield
+    ) {
+      syncHud();
+    }
 
     renderBattleCanvas(ctx, state, aim, elapsed);
     rafId = requestAnimationFrame(frame);
