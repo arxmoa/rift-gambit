@@ -1,5 +1,6 @@
 import { getCardById, getRewardCardPool } from '../data/cards.js';
 import { getFlawById, getQuirkById } from '../data/origin-pool.js';
+import { getAscensionProfile } from './endgame.js';
 import { HOOK_EVENTS, runHook } from './hooks.js';
 import { generateSectorMap } from './map-gen.js';
 import { computeGambitChance } from './origin.js';
@@ -84,7 +85,8 @@ function finishRewardTransition(run, now) {
     return transitionPhase(cleared, PHASES.MAP, '보상 정산을 마치고 분기 맵으로 복귀했습니다.', now);
   }
 
-  if (cleared.sector >= cleared.maxSectors) {
+  const asc = getAscensionProfile(cleared.ascension || 0);
+  if (!cleared.endless && cleared.sector >= cleared.maxSectors) {
     return transitionPhase(
       cleared,
       PHASES.VICTORY,
@@ -94,21 +96,21 @@ function finishRewardTransition(run, now) {
   }
 
   const nextSector = cleared.sector + 1;
-  const heal = Math.min(12, cleared.pilot.maxHp - cleared.pilot.hp);
+  const nextEndlessDepth = cleared.endless ? (cleared.endlessDepth || 0) + 1 : 0;
+  const heal = Math.min(asc.sectorHeal, cleared.pilot.maxHp - cleared.pilot.hp);
   const advanced = {
     ...cleared,
     sector: nextSector,
+    endlessDepth: nextEndlessDepth,
     floor: 0,
     pilot: { ...cleared.pilot, hp: cleared.pilot.hp + heal },
     map: generateSectorMap(cleared.seed, nextSector),
   };
 
-  return transitionPhase(
-    advanced,
-    PHASES.MAP,
-    `섹터 ${nextSector} 돌입! 기체 긴급 수복 (+${heal} HP).`,
-    now
-  );
+  const note = cleared.endless
+    ? `무한 심연 DEPTH ${nextEndlessDepth} (SECTOR ${nextSector}) 돌입! 긴급 수복 (+${heal} HP).`
+    : `섹터 ${nextSector} 돌입! 기체 긴급 수복 (+${heal} HP).`;
+  return transitionPhase(advanced, PHASES.MAP, note, now);
 }
 
 export function resolveBattleReward(run, cardId = null, now = new Date().toISOString()) {
@@ -140,9 +142,10 @@ export function applyRestAction(run, action, payload = {}, now = new Date().toIS
     throw new Error(`Cannot apply rest action in phase ${run.phase}`);
   }
 
+  const asc = getAscensionProfile(run.ascension || 0);
   let next = { ...run, activeNodeType: null };
   if (action === 'heal') {
-    const amount = Math.max(10, Math.round(run.pilot.maxHp * 0.35));
+    const amount = Math.max(10, Math.round(run.pilot.maxHp * asc.restHealRatio));
     const nextHp = Math.min(run.pilot.maxHp, run.pilot.hp + amount);
     const actual = nextHp - run.pilot.hp;
     next = { ...next, pilot: { ...run.pilot, hp: nextHp } };
@@ -167,51 +170,6 @@ export function applyRestAction(run, action, payload = {}, now = new Date().toIS
   }
 
   return transitionPhase(next, PHASES.MAP, '정비를 마치고 분기 맵으로 복귀했습니다.', now);
-}
-
-export function buildLightShopStock(run) {
-  const cardIds = generateCardChoices(
-    run.seed,
-    `shop:s${run.sector}:f${run.floor}`,
-    run.pilot.chassisId,
-    3
-  );
-  const priceByRarity = { common: 45, uncommon: 65, rare: 90, starter: 40 };
-  return cardIds.map((id) => {
-    const card = getCardById(id);
-    return {
-      cardId: id,
-      price: priceByRarity[card?.rarity] || 50,
-    };
-  });
-}
-
-export function buyShopItem(run, item, now = new Date().toISOString()) {
-  if (run.phase !== PHASES.SHOP) throw new Error('Not in SHOP phase');
-  if (item.kind === 'heal') {
-    const cost = 35;
-    if (run.economy.credits < cost) return { run, ok: false };
-    const nextHp = Math.min(run.pilot.maxHp, run.pilot.hp + 15);
-    let next = {
-      ...run,
-      pilot: { ...run.pilot, hp: nextHp },
-      economy: { ...run.economy, credits: run.economy.credits - cost },
-    };
-    next = addChronicleEntry(next, `상점 긴급 수복 구매 (-${cost} CR, HP ${nextHp}/${run.pilot.maxHp})`, 'SHOP', now);
-    return { run: next, ok: true };
-  }
-  if (item.kind === 'card') {
-    if (run.economy.credits < item.price) return { run, ok: false };
-    const card = getCardById(item.cardId);
-    let next = {
-      ...run,
-      deck: [...run.deck, item.cardId],
-      economy: { ...run.economy, credits: run.economy.credits - item.price },
-    };
-    next = addChronicleEntry(next, `상점에서 [${card ? card.name : item.cardId}] 구매 (-${item.price} CR)`, 'SHOP', now);
-    return { run: next, ok: true };
-  }
-  return { run, ok: false };
 }
 
 export function resolveQuickEvent(run, mode, now = new Date().toISOString()) {

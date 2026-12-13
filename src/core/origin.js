@@ -1,5 +1,7 @@
 import { getChassisById } from '../data/chassis.js';
+import { pickRandomCurse } from '../data/curses.js';
 import { FLAW_POOL, NEOW_PACT_POOL, QUIRK_POOL, getPactById } from '../data/origin-pool.js';
+import { getAscensionProfile } from './endgame.js';
 import { generateSectorMap } from './map-gen.js';
 import { createRng } from './rng.js';
 import { PHASES, addChronicleEntry, adjustAlignment, transitionPhase } from './run-state.js';
@@ -60,12 +62,12 @@ function pickDistinctWeighted(rng, pool, count) {
   return picked;
 }
 
-export function rollOriginProfile(seed, chassisId, rerollIndex = 0) {
+export function rollOriginProfile(seed, chassisId, rerollIndex = 0, ascensionLevel = 0) {
   const chassis = getChassisById(chassisId);
   if (!chassis) {
     throw new Error(`Unknown chassisId: ${chassisId}`);
   }
-
+  const asc = getAscensionProfile(ascensionLevel);
   const rng = createRng(seed, `origin:${chassisId}:r${rerollIndex}`);
   const v = chassis.variance;
   const varianceDelta = {
@@ -78,7 +80,11 @@ export function rollOriginProfile(seed, chassisId, rerollIndex = 0) {
   const quirks = pickDistinctWeighted(rng.fork('quirks'), QUIRK_POOL, 2);
   const flaw = rng.fork('flaw').weightedPick(FLAW_POOL);
 
-  const rawStats = { ...chassis.baseStats, credits: BASE_CREDITS };
+  const rawStats = {
+    ...chassis.baseStats,
+    maxHp: chassis.baseStats.maxHp - asc.startMaxHpPenalty,
+    credits: BASE_CREDITS - asc.startCreditsPenalty,
+  };
   addStatMods(rawStats, varianceDelta);
   for (const q of quirks) addStatMods(rawStats, q.statMods);
   addStatMods(rawStats, flaw.statMods);
@@ -104,13 +110,16 @@ export function rollOriginProfile(seed, chassisId, rerollIndex = 0) {
   ].map((p) => ({
     ...p,
     effectiveChance:
-      p.kind === 'gambit' ? computeGambitChance(p.baseChance, finalStats.luck) : 1,
+      p.kind === 'gambit'
+        ? computeGambitChance(p.baseChance - asc.gambitPenalty, finalStats.luck)
+        : 1,
   }));
 
   return {
     seed: rng.seed,
     chassisId: chassis.id,
     rerollIndex,
+    ascension: asc.level,
     grade: computeOriginGrade(varianceDelta, quirks),
     varianceDelta,
     quirks: quirks.map((q) => q.id),
@@ -151,6 +160,7 @@ export function applyOriginSelection(run, draft, pactId, now = new Date().toISOS
     throw new Error('Invalid chassis or pact selection');
   }
 
+  const asc = getAscensionProfile(run.ascension || 0);
   const flawObj = FLAW_POOL.find((f) => f.id === draft.flawId) || null;
   const quirkObjs = draft.quirks
     .map((id) => QUIRK_POOL.find((q) => q.id === id))
@@ -167,13 +177,20 @@ export function applyOriginSelection(run, draft, pactId, now = new Date().toISOS
   if (flawObj && flawObj.grantCurse && !extras.curses.includes(flawObj.grantCurse)) {
     extras.curses.push(flawObj.grantCurse);
   }
+  if (asc.startRandomCurse) {
+    const curseRng = createRng(run.seed, `origin:asc-curse:${draft.chassisId}:r${draft.rerollIndex}`);
+    const ascCurse = pickRandomCurse(curseRng, extras.curses);
+    if (ascCurse && !extras.curses.includes(ascCurse.id)) {
+      extras.curses.push(ascCurse.id);
+    }
+  }
 
   let pactOutcome = { pactId: pact.id, kind: pact.kind, success: true, chance: 1, summary: pact.desc };
   let gambitsWon = run.stats.gambitsWon;
   let gambitsLost = run.stats.gambitsLost;
 
   if (pact.kind === 'gambit') {
-    const chance = computeGambitChance(pact.baseChance, stats.luck);
+    const chance = computeGambitChance(pact.baseChance - asc.gambitPenalty, stats.luck);
     const rollRng = createRng(run.seed, `origin:pact:${draft.chassisId}:r${draft.rerollIndex}:${pact.id}`);
     const success = rollRng.chance(chance);
     applySimpleEffect(stats, extras, success ? pact.onSuccess : pact.onFail);

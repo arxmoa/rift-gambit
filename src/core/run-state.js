@@ -1,3 +1,4 @@
+import { clampAscension } from './endgame.js';
 import { generateSeed, sanitizeSeed } from './rng.js';
 
 export const SCHEMA_VERSION = 1;
@@ -25,7 +26,7 @@ export const ALLOWED_TRANSITIONS = Object.freeze({
   [PHASES.EVENT]: [PHASES.MAP, PHASES.BATTLE, PHASES.REWARD, PHASES.SHOP, PHASES.DEFEAT, PHASES.VICTORY],
   [PHASES.SHOP]: [PHASES.MAP],
   [PHASES.REST]: [PHASES.MAP],
-  [PHASES.VICTORY]: [PHASES.TITLE],
+  [PHASES.VICTORY]: [PHASES.TITLE, PHASES.MAP],
   [PHASES.DEFEAT]: [PHASES.TITLE],
 });
 
@@ -39,11 +40,15 @@ export function canTransition(fromPhase, toPhase) {
 export function createInitialRun(rawSeed, options = {}) {
   const seed = sanitizeSeed(rawSeed) || generateSeed();
   const now = options.now || new Date().toISOString();
+  const ascension = clampAscension(options.ascension || 0);
 
   return {
     schemaVersion: SCHEMA_VERSION,
     seed,
     phase: PHASES.ORIGIN_ROLL,
+    ascension,
+    endless: false,
+    endlessDepth: 0,
     sector: 1,
     floor: 0,
     maxSectors: 3,
@@ -83,7 +88,7 @@ export function createInitialRun(rawSeed, options = {}) {
       {
         at: now,
         tag: 'SYSTEM',
-        text: `시드 ${seed}로 차원 탐색 런을 초기화했습니다.`,
+        text: `시드 ${seed} (승천 A${ascension})로 차원 탐색 런을 초기화했습니다.`,
       },
     ],
     stats: {

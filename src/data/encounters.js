@@ -266,11 +266,12 @@ export const BOSS_ENCOUNTERS = Object.freeze([
 ]);
 
 export function getSectorTheme(sector = 1) {
-  return SECTOR_THEMES[sector] || SECTOR_THEMES[1];
+  const s = ((Math.max(1, Number(sector) || 1) - 1) % 3) + 1;
+  return SECTOR_THEMES[s] || SECTOR_THEMES[1];
 }
 
 export function pickEncounterForNode(nodeType, sector = 1, floor = 0, explicitIndex = null) {
-  const s = Math.max(1, Math.min(3, Number(sector) || 1));
+  const s = ((Math.max(1, Number(sector) || 1) - 1) % 3) + 1;
   if (nodeType === 'boss') {
     return BOSS_ENCOUNTERS[s - 1] || BOSS_ENCOUNTERS[0];
   }

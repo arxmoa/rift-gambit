@@ -3,6 +3,7 @@ import { getCurseById, pickRandomCurse } from '../data/curses.js';
 import { EVENT_POOL } from '../data/events.js';
 import { getRelicById, pickRandomRelic } from '../data/relics.js';
 import { getFlagLabel } from '../data/story-chains.js';
+import { getAscensionProfile } from './endgame.js';
 import { collectRunHookSources } from './hook-sources.js';
 import { HOOK_EVENTS, runHook } from './hooks.js';
 import { computeGambitChance } from './origin.js';
@@ -18,7 +19,8 @@ export function computeEventOdds(run, choice) {
   if (!choice || choice.kind !== 'gambit') {
     return { successChance: 1, critChance: 0, failChance: 0, hookLogs: [] };
   }
-  const baseSuccess = computeGambitChance(choice.baseChance ?? 0.6, run.pilot.luck);
+  const asc = getAscensionProfile(run.ascension || 0);
+  const baseSuccess = computeGambitChance((choice.baseChance ?? 0.6) - asc.gambitPenalty, run.pilot.luck);
   const baseCrit = clamp((choice.baseCrit ?? 0.16) + (run.pilot.luck || 0) * 0.004, 0.04, 0.45);
   const hooked = runHook(
     HOOK_EVENTS.ON_GAMBIT_ROLL,
@@ -27,11 +29,13 @@ export function computeEventOdds(run, choice) {
   );
   const successChance = clamp(hooked.payload.successChance, 0.1, 0.95);
   const critChance = clamp(hooked.payload.critChance, 0.02, successChance * 0.65);
+  const hookLogs = hooked.triggered.map((t) => t.log);
+  if (asc.gambitPenalty > 0) hookLogs.unshift(`승천 ${asc.code} (-${Math.round(asc.gambitPenalty * 100)}%)`);
   return {
     successChance,
     critChance,
     failChance: Math.max(0, 1 - successChance),
-    hookLogs: hooked.triggered.map((t) => t.log),
+    hookLogs,
   };
 }
 
