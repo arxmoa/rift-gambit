@@ -1,3 +1,4 @@
+import { buildCardTooltip } from '../battle/tooltips.js';
 import { canSelectEventChoice, computeEventOdds } from '../core/gambit.js';
 import { MIN_DECK_SIZE } from '../core/rewards.js';
 import { getCardById } from '../data/cards.js';
@@ -11,10 +12,11 @@ function makeEl(tag, className, text = '') {
   return el;
 }
 
-function makeChoiceCard({ name, tag, desc, subNote = '', tone = '', disabled = false, onClick }) {
+function makeChoiceCard({ name, tag, desc, subNote = '', tooltip = '', tone = '', disabled = false, onClick }) {
   const btn = makeEl('button', `choice-card ${tone}`.trim());
   btn.type = 'button';
   btn.disabled = disabled;
+  if (tooltip) btn.title = tooltip;
   const head = makeEl('div', 'choice-head');
   head.appendChild(makeEl('span', 'choice-name', name));
   head.appendChild(makeEl('span', 'choice-tag', tag));
@@ -37,7 +39,7 @@ export function renderEventView(els, run, event, onSelectChoice) {
   }
 
   els.title.textContent = event.title;
-  els.subtitle.textContent = `${event.prompt} (HP ${run.pilot.hp}/${run.pilot.maxHp} · ${run.economy.credits} CR · Luck ${run.pilot.luck >= 0 ? `+${run.pilot.luck}` : run.pilot.luck})`;
+  els.subtitle.textContent = `${event.prompt} (체력 ${run.pilot.hp}/${run.pilot.maxHp} · ${run.economy.credits} CR · 행운 ${run.pilot.luck >= 0 ? `+${run.pilot.luck}` : run.pilot.luck})`;
 
   els.body.innerHTML = '';
   for (const choice of event.choices) {
@@ -53,7 +55,7 @@ export function renderEventView(els, run, event, onSelectChoice) {
       tag = `성공 ${sPct}% (대성공 ${cPct}%)`;
       tone = 'tone-violet';
       if (check.ok && odds.hookLogs.length > 0) {
-        subNote = `보정 적용: ${odds.hookLogs.join(', ')}`;
+        subNote = `확률 보정: ${odds.hookLogs.join(', ')}`;
       }
     } else if (choice.kind === 'tradeoff') {
       tag = '거래 / 리스크';
@@ -132,7 +134,7 @@ export function renderShopView(els, run, session, handlers) {
   els.screen.hidden = false;
   els.eyebrow.textContent = `SECTOR ${run.sector}-${run.floor} // BLACK MARKET`;
   els.title.textContent = '암시장 상점';
-  els.subtitle.textContent = `보유 크레딧 ${run.economy.credits} CR · HP ${run.pilot.hp}/${run.pilot.maxHp} · 저주 ${run.curses.length}개`;
+  els.subtitle.textContent = `보유 크레딧 ${run.economy.credits} CR · 체력 ${run.pilot.hp}/${run.pilot.maxHp} · 저주 ${run.curses.length}개`;
 
   els.body.innerHTML = '';
   els.actions.innerHTML = '';
@@ -144,11 +146,13 @@ export function renderShopView(els, run, session, handlers) {
     const grid = makeEl('div', 'purge-grid');
     run.deck.forEach((cardId, idx) => {
       const card = getCardById(cardId);
+      const tip = card ? buildCardTooltip(card) : null;
       grid.appendChild(
         makeChoiceCard({
           name: card ? card.name : cardId,
           tag: card ? `${card.cost} AP` : '-',
           desc: card ? card.desc : '',
+          tooltip: tip ? tip.titleAttr : '',
           tone: 'tone-rose',
           onClick: () => handlers.onPurgeDeckCard(idx),
         })
@@ -184,14 +188,16 @@ export function renderShopView(els, run, session, handlers) {
   for (const item of inventory.cards) {
     const card = getCardById(item.cardId);
     if (!card) continue;
+    const tip = buildCardTooltip(card);
     const key = `card:${item.cardId}`;
     const sold = boughtKeys.has(key);
     els.body.appendChild(
       makeChoiceCard({
-        name: sold ? `${card.name} (구매 완료)` : card.name,
+        name: sold ? `${card.name} (구매 완료)` : `${card.name} (${card.cost} AP · ${tip.badge})`,
         tag: `${item.price} CR`,
         desc: card.desc,
-        subNote: card.perfectDesc ? `Perfect: ${card.perfectDesc}` : '',
+        subNote: card.perfectDesc ? `★ 타이밍 보너스: ${card.perfectDesc}` : '',
+        tooltip: tip.titleAttr,
         tone: 'tone-amber',
         disabled: sold || run.economy.credits < item.price,
         onClick: () => handlers.onBuy({ kind: 'card', ...item }, key),
@@ -219,7 +225,7 @@ export function renderShopView(els, run, session, handlers) {
     makeChoiceCard({
       name: healSold ? '긴급 수복 킷 (구매 완료)' : '긴급 수복 킷',
       tag: `${inventory.heal.price} CR`,
-      desc: `HP +${inventory.heal.amount} 즉시 회복`,
+      desc: `체력 +${inventory.heal.amount} 즉시 회복`,
       tone: 'tone-emerald',
       disabled: healSold || run.economy.credits < inventory.heal.price || run.pilot.hp >= run.pilot.maxHp,
       onClick: () => handlers.onBuy({ kind: 'heal' }, 'heal'),

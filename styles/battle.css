@@ -2,7 +2,7 @@
   padding: 12px 12px 14px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 7px;
 }
 
 .battle-hud-top {
@@ -12,16 +12,8 @@
   gap: 8px;
 }
 
-.battle-title {
-  font-size: 14px;
-  font-weight: 800;
-}
-
-.battle-piles {
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  color: var(--text-muted);
-}
+.battle-title { font-size: 14px; font-weight: 800; }
+.battle-piles { font-family: var(--font-mono); font-size: 10.5px; color: var(--text-muted); }
 
 .battle-mutation-banner {
   padding: 6px 9px;
@@ -78,11 +70,7 @@
   color: var(--emerald);
 }
 
-.ap-bar {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-}
+.ap-bar { display: flex; align-items: center; gap: 5px; }
 
 .ap-pip {
   width: 14px;
@@ -98,11 +86,36 @@
   box-shadow: 0 0 10px rgba(251, 191, 36, 0.6);
 }
 
+.battle-intent-bar {
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: rgba(15, 23, 42, 0.8);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.battle-intent-bar.is-danger {
+  border-color: rgba(251, 113, 133, 0.45);
+  background: rgba(251, 113, 133, 0.08);
+}
+
+.battle-intent-bar.is-safe {
+  border-color: rgba(52, 211, 153, 0.45);
+  background: rgba(52, 211, 153, 0.08);
+}
+
+.intent-summary-line { font-size: 11.5px; font-weight: 800; color: var(--text); }
+.battle-intent-bar.is-danger .intent-summary-line { color: #fecdd3; }
+.battle-intent-bar.is-safe .intent-summary-line { color: #a7f3d0; }
+.intent-detail-line { font-size: 10.5px; color: var(--text-muted); line-height: 1.3; }
+
 .arena-wrap {
   position: relative;
   width: 100%;
   aspect-ratio: 360 / 420;
-  max-height: 48dvh;
+  max-height: 46dvh;
   margin: 0 auto;
   border-radius: var(--radius-md);
   overflow: hidden;
@@ -119,16 +132,29 @@
 }
 
 .battle-log {
-  font-size: 11.5px;
+  font-size: 11px;
   color: var(--text-muted);
   background: var(--bg-elevated);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  padding: 6px 10px;
+  padding: 5px 9px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+.battle-card-tip {
+  padding: 6px 9px;
+  border-radius: var(--radius-sm);
+  border: 1px solid rgba(34, 211, 238, 0.35);
+  background: rgba(14, 34, 52, 0.72);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.card-tip-main { font-size: 11px; font-weight: 800; color: #e0f2fe; line-height: 1.3; }
+.card-tip-sub { font-size: 10.5px; color: var(--text-muted); line-height: 1.3; }
 
 .battle-hand {
   display: grid;
@@ -142,7 +168,7 @@
   border: 1px solid var(--border);
   border-left: 3px solid var(--cyan);
   border-radius: var(--radius-sm);
-  padding: 8px 9px;
+  padding: 7px 9px;
   background: var(--bg-elevated);
   color: var(--text);
   font: inherit;
@@ -167,16 +193,11 @@
   background: rgba(251, 191, 36, 0.12);
 }
 
-.hand-card:disabled {
-  opacity: 0.42;
-  cursor: not-allowed;
-}
+.hand-card:disabled { opacity: 0.42; cursor: not-allowed; }
+.hand-card:not(:disabled):active { transform: scale(0.97); }
 
-.hand-card:not(:disabled):active {
-  transform: scale(0.97);
-}
-
-.hand-card-head {
+.hand-card-head,
+.hand-card-tag-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -184,17 +205,13 @@
 }
 
 .hand-card-name { font-size: 12.5px; font-weight: 800; }
-.hand-card-cost {
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  font-weight: 800;
-  color: var(--amber);
-}
-
+.hand-card-cost { font-family: var(--font-mono); font-size: 10.5px; font-weight: 800; color: var(--amber); }
 .hand-card-tag { font-size: 10px; font-weight: 700; color: var(--cyan); }
 .hand-card.exec-aim-shot .hand-card-tag { color: var(--amber); }
 .hand-card.exec-instant .hand-card-tag { color: var(--emerald); }
-.hand-card-desc { font-size: 11px; color: var(--text-muted); line-height: 1.3; }
+.hand-card-est { font-family: var(--font-mono); font-size: 9.5px; font-weight: 700; color: #cbd5e1; }
+.hand-card-desc { font-size: 11px; color: var(--text-muted); line-height: 1.32; }
+.hand-card-perfect { font-size: 10px; font-weight: 700; color: #fde047; line-height: 1.25; }
 
 .battle-controls {
   display: grid;
@@ -202,11 +219,7 @@
   gap: 8px;
 }
 
-.battle-controls .btn {
-  min-height: 40px;
-  padding: 7px 6px;
-  font-size: 12px;
-}
+.battle-controls .btn { min-height: 40px; padding: 7px 6px; font-size: 12px; }
 
 .btn.is-active-toggle {
   border-color: rgba(251, 191, 36, 0.55);

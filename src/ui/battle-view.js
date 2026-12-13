@@ -10,14 +10,8 @@ import {
 import { drainSounds } from '../battle/fx.js';
 import { ARENA, clamp } from '../battle/physics.js';
 import { renderBattleCanvas } from '../battle/renderer.js';
-import { getCardById } from '../data/cards.js';
 import { playBattleSfx, playUiTap, unlockAudio } from '../platform/audio.js';
-
-const EXEC_LABELS = Object.freeze({
-  slingshot: '슬링샷',
-  'aim-shot': '조준 사격',
-  instant: '즉시 발동',
-});
+import { syncBattleHud } from './battle-hud.js';
 
 export function getBattleElements() {
   return {
@@ -29,8 +23,10 @@ export function getBattleElements() {
     shield: document.getElementById('battle-shield'),
     ap: document.getElementById('battle-ap'),
     piles: document.getElementById('battle-piles'),
+    intentBar: document.getElementById('battle-intent-bar'),
     canvas: document.getElementById('battle-canvas'),
     log: document.getElementById('battle-log'),
+    cardTip: document.getElementById('battle-card-tip'),
     hand: document.getElementById('battle-hand'),
     btnTiming: document.getElementById('btn-battle-timing'),
     btnAimMode: document.getElementById('btn-battle-aim-mode'),
@@ -82,111 +78,19 @@ export function createBattleController(els, options) {
     aim.power = clamp(Math.hypot(rawDx, rawDy) / 110, 0, 1);
   }
 
-  function renderHand() {
-    els.hand.innerHTML = '';
-    if (!state) return;
-    const canAct = state.phase === BATTLE_PHASES.PLAYER_TURN;
-
-    for (const inst of state.deck.hand) {
-      const def = getCardById(inst.cardId);
-      if (!def) continue;
-      const selected = state.selectedCardUid === inst.uid;
-      const affordable = canAct && state.player.energy >= def.cost;
-
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = `hand-card exec-${def.exec} ${selected ? 'is-selected' : ''}`.trim();
-      btn.disabled = !affordable;
-
-      const head = document.createElement('div');
-      head.className = 'hand-card-head';
-      const nameEl = document.createElement('span');
-      nameEl.className = 'hand-card-name';
-      nameEl.textContent = def.name;
-      const costEl = document.createElement('span');
-      costEl.className = 'hand-card-cost';
-      costEl.textContent = `${def.cost} AP`;
-      head.appendChild(nameEl);
-      head.appendChild(costEl);
-
-      const tagEl = document.createElement('div');
-      tagEl.className = 'hand-card-tag';
-      tagEl.textContent = EXEC_LABELS[def.exec] || def.exec;
-
-      const descEl = document.createElement('div');
-      descEl.className = 'hand-card-desc';
-      descEl.textContent = def.desc;
-
-      btn.appendChild(head);
-      btn.appendChild(tagEl);
-      btn.appendChild(descEl);
-
-      btn.addEventListener('click', () => {
+  function syncHud() {
+    syncBattleHud(els, state, {
+      timingAssist,
+      aimMode,
+      onSelectCard(uid, def) {
         unlockAudio();
-        if (state && selectHandCard(state, inst.uid)) {
+        if (state && selectHandCard(state, uid)) {
           if (def.exec !== 'instant') playUiTap();
           flushSfx();
           syncHud();
         }
-      });
-      els.hand.appendChild(btn);
-    }
-  }
-
-  function syncHud() {
-    if (!state) return;
-    const p = state.player;
-    els.title.textContent = state.encounterName;
-    els.turn.textContent = `TURN ${state.turn}`;
-    els.hp.textContent = `HP ${p.hp}/${p.maxHp}`;
-    els.shield.textContent = `방어 ${p.shield}`;
-    els.shield.classList.toggle('has-shield', p.shield > 0);
-    els.piles.textContent = `${state.sectorTheme?.name || 'S1'} · 덱 ${state.deck.drawPile.length} · 버림 ${state.deck.discardPile.length} · 소멸 ${state.deck.exhaustPile.length}`;
-
-    const mut = state.bossMutation;
-    if (mut && (mut.id !== 'standard' || mut.flagNotes.length > 0)) {
-      els.mutationBanner.hidden = false;
-      const flagsText = mut.flagNotes.length > 0 ? ` // ${mut.flagNotes.join(' · ')}` : '';
-      els.mutationBanner.textContent = `[${mut.badge}] ${mut.name}: ${mut.desc}${flagsText}`;
-    } else {
-      els.mutationBanner.hidden = true;
-    }
-
-    els.ap.innerHTML = '';
-    for (let i = 0; i < p.energyMax; i += 1) {
-      const pip = document.createElement('span');
-      pip.className = `ap-pip ${i < p.energy ? 'is-on' : ''}`;
-      els.ap.appendChild(pip);
-    }
-
-    const activeCard = getSelectedCardDef(state);
-    const latestLog = state.logs[state.logs.length - 1] || '';
-    els.log.textContent =
-      state.phase === BATTLE_PHASES.PLAYER_TURN && activeCard
-        ? `[${activeCard.name}] 선택됨 · 아레나를 드래그해 발사 (${latestLog})`
-        : latestLog;
-
-    const canAct = state.phase === BATTLE_PHASES.PLAYER_TURN;
-    els.btnEndTurn.disabled = !canAct;
-    els.btnTiming.textContent = timingAssist ? '타이밍: ON' : '타이밍: OFF';
-    els.btnTiming.classList.toggle('is-active-toggle', timingAssist);
-    els.btnAimMode.textContent = aimMode === 'pull' ? '조준: 당기기' : '조준: 밀기';
-
-    renderHand();
-
-    const finished =
-      state.phase === BATTLE_PHASES.VICTORY || state.phase === BATTLE_PHASES.DEFEAT;
-    els.resultBox.hidden = !finished;
-    if (finished) {
-      const win = state.phase === BATTLE_PHASES.VICTORY;
-      els.resultTitle.textContent = win ? '교전 승리!' : '기체 대파 (GAME OVER)';
-      els.resultTitle.className = `battle-result-title ${win ? 'is-win' : 'is-loss'}`;
-      const m = state.metrics;
-      els.resultMeta.textContent = win
-        ? `${state.turn}턴 · Perfect ${m.perfectTimings} · 도탄 ${m.bankShots} · 연쇄 ${m.chainHits} · +${state.creditsReward} CR`
-        : `${state.turn}턴 생존 · 누적 피해 ${m.totalDamageDealt}`;
-      els.btnContinue.textContent = win ? '보상 수령 → 맵 복귀' : '엔딩 리포트 확인';
-    }
+      },
+    });
   }
 
   function frame(now) {

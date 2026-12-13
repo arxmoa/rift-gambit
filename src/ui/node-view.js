@@ -1,15 +1,10 @@
+import { buildCardTooltip } from '../battle/tooltips.js';
 import { getAscensionProfile } from '../core/endgame.js';
 import { MIN_DECK_SIZE, SKIP_REWARD_CREDITS } from '../core/rewards.js';
 import { evaluateChronicleProfile, resolveRunEnding } from '../core/story.js';
 import { getCardById } from '../data/cards.js';
 import { getChassisById } from '../data/chassis.js';
 import { getFlagLabel } from '../data/story-chains.js';
-
-const EXEC_LABEL = Object.freeze({
-  slingshot: '슬링샷',
-  'aim-shot': '조준 사격',
-  instant: '즉시 발동',
-});
 
 export function getNodeElements() {
   return {
@@ -29,16 +24,17 @@ function makeEl(tag, className, text = '') {
   return el;
 }
 
-function makeChoiceCard({ name, tag, desc, perfect, tone = '', disabled = false, onClick }) {
+function makeChoiceCard({ name, tag, desc, perfect, tooltip = '', tone = '', disabled = false, onClick }) {
   const btn = makeEl('button', `choice-card ${tone}`.trim());
   btn.type = 'button';
   btn.disabled = disabled;
+  if (tooltip) btn.title = tooltip;
   const head = makeEl('div', 'choice-head');
   head.appendChild(makeEl('span', 'choice-name', name));
   head.appendChild(makeEl('span', 'choice-tag', tag));
   btn.appendChild(head);
   btn.appendChild(makeEl('div', 'choice-desc', desc));
-  if (perfect) btn.appendChild(makeEl('div', 'choice-perfect', `Perfect: ${perfect}`));
+  if (perfect) btn.appendChild(makeEl('div', 'choice-perfect', `★ 타이밍 보너스: ${perfect}`));
   if (onClick && !disabled) btn.addEventListener('click', onClick);
   return btn;
 }
@@ -48,19 +44,21 @@ export function renderRewardView(els, run, handlers) {
   els.screen.hidden = false;
   els.eyebrow.textContent = reward.isBossVictory ? 'SECTOR BOSS CLEARED' : 'BATTLE REWARD';
   els.title.textContent = reward.isBossVictory ? '보스 격파 전리품' : '전술 카드 보상 (3택 1)';
-  els.subtitle.textContent = `${reward.encounterName} · +${reward.credits} CR 획득 · ${reward.turns}턴 · Perfect ${reward.perfectTimings}회`;
+  els.subtitle.textContent = `${reward.encounterName} · +${reward.credits} CR 획득 · ${reward.turns}턴 · 타이밍 ${reward.perfectTimings}회`;
 
   els.body.innerHTML = '';
   for (const cardId of reward.cardChoices) {
     const card = getCardById(cardId);
     if (!card) continue;
+    const tip = buildCardTooltip(card);
     const tone = card.exec === 'aim-shot' ? 'tone-amber' : card.exec === 'instant' ? 'tone-emerald' : '';
     els.body.appendChild(
       makeChoiceCard({
         name: card.name,
-        tag: `${card.cost} AP · ${EXEC_LABEL[card.exec] || card.exec}`,
+        tag: `${card.cost} AP · ${tip.badge}`,
         desc: card.desc,
         perfect: card.perfectDesc || '',
+        tooltip: tip.titleAttr,
         tone,
         onClick: () => handlers.onPickCard(card.id),
       })
@@ -83,7 +81,7 @@ export function renderRestView(els, run, uiState, handlers) {
   els.screen.hidden = false;
   els.eyebrow.textContent = `SECTOR ${run.sector}-${run.floor} // REST SITE`;
   els.title.textContent = '정비 거점';
-  els.subtitle.textContent = `현재 HP ${run.pilot.hp}/${run.pilot.maxHp} · 보유 덱 ${run.deck.length}장 · 1가지 정비를 선택하세요.`;
+  els.subtitle.textContent = `현재 체력 ${run.pilot.hp}/${run.pilot.maxHp} · 보유 덱 ${run.deck.length}장 · 1가지 정비를 선택하세요.`;
 
   els.body.innerHTML = '';
   els.actions.innerHTML = '';
@@ -93,10 +91,12 @@ export function renderRestView(els, run, uiState, handlers) {
     const grid = makeEl('div', 'purge-grid');
     run.deck.forEach((cardId, idx) => {
       const card = getCardById(cardId);
+      const tip = card ? buildCardTooltip(card) : null;
       const btn = makeChoiceCard({
         name: card ? card.name : cardId,
         tag: card ? `${card.cost} AP` : '-',
         desc: card ? card.desc : '',
+        tooltip: tip ? tip.titleAttr : '',
         tone: 'tone-rose',
         onClick: () => handlers.onPurgeCard(idx),
       });
@@ -172,7 +172,7 @@ export function renderOutcomeView(els, run, handlers) {
     ['엔딩 / 승천', `${ending.code} · A${run.ascension || 0}`],
     ['도달 구간', reach],
     ['승리 교전', `${run.stats.battlesWon}회 (${run.stats.turns}턴)`],
-    ['Perfect / 도탄', `${run.stats.perfectTimings} / ${run.stats.bankShots}`],
+    ['타이밍 / 도탄', `${run.stats.perfectTimings} / ${run.stats.bankShots}`],
     ['확률 도박', `${run.stats.gambitsWon}승 ${run.stats.gambitsLost}패`],
     ['성향 (질/혼/심)', `${run.alignment.order} / ${run.alignment.chaos} / ${run.alignment.rift}`],
   ];
