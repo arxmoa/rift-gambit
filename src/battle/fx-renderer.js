@@ -130,6 +130,25 @@ export function drawTimingPrompt(ctx, timing) {
 export function drawBattleFx(ctx, fx) {
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
+  for (const bm of fx.beams || []) {
+    const a = Math.max(0, bm.life / bm.maxLife);
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = bm.color;
+    ctx.globalAlpha = a * 0.5;
+    ctx.lineWidth = bm.width * 2.1 * a;
+    ctx.beginPath();
+    ctx.moveTo(bm.x1, bm.y1);
+    ctx.lineTo(bm.x2, bm.y2);
+    ctx.stroke();
+
+    ctx.strokeStyle = '#ffffff';
+    ctx.globalAlpha = a * 0.92;
+    ctx.lineWidth = Math.max(1.5, bm.width * 0.55 * a);
+    ctx.beginPath();
+    ctx.moveTo(bm.x1, bm.y1);
+    ctx.lineTo(bm.x2, bm.y2);
+    ctx.stroke();
+  }
   for (const rg of fx.rings) {
     const a = Math.max(0, rg.life / rg.maxLife);
     ctx.strokeStyle = rg.color;

@@ -6,6 +6,7 @@ export function createFxState() {
     rings: [],
     popups: [],
     slashes: [],
+    beams: [],
     sounds: [],
   };
 }
@@ -38,6 +39,11 @@ export function addRing(state, x, y, maxR, color, width = 3) {
 
 export function addSlash(state, x, y, angle, color = '#22d3ee') {
   state.fx.slashes.push({ x, y, angle, color, life: 0.2, maxLife: 0.2 });
+}
+
+export function addBeam(state, x1, y1, x2, y2, color = '#fbbf24', width = 6, life = 0.24) {
+  if (!state || !state.fx || !Array.isArray(state.fx.beams)) return;
+  state.fx.beams.push({ x1, y1, x2, y2, color, width, life, maxLife: life });
 }
 
 export function addParticles(state, x, y, color, count = 10) {
@@ -89,5 +95,9 @@ export function tickFx(state, rawDt) {
   for (let i = fx.slashes.length - 1; i >= 0; i -= 1) {
     fx.slashes[i].life -= rawDt;
     if (fx.slashes[i].life <= 0) fx.slashes.splice(i, 1);
+  }
+  for (let i = fx.beams.length - 1; i >= 0; i -= 1) {
+    fx.beams[i].life -= rawDt;
+    if (fx.beams[i].life <= 0) fx.beams.splice(i, 1);
   }
 }
