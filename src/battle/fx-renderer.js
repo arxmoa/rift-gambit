@@ -127,7 +127,59 @@ export function drawTimingPrompt(ctx, timing) {
   ctx.restore();
 }
 
+export function drawDamageVignette(ctx, fx) {
+  if (!fx || !fx.vignette || fx.vignette <= 0.01) return;
+  const cx = ARENA.width * 0.5;
+  const cy = ARENA.height * 0.5;
+  const grad = ctx.createRadialGradient(cx, cy, ARENA.width * 0.25, cx, cy, ARENA.height * 0.65);
+  grad.addColorStop(0, 'rgba(225, 29, 72, 0)');
+  grad.addColorStop(1, `rgba(225, 29, 72, ${(fx.vignette * 0.52).toFixed(3)})`);
+  ctx.save();
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, ARENA.width, ARENA.height);
+  ctx.restore();
+}
+
 export function drawBattleFx(ctx, fx) {
+  // Low-HP drifting smoke & sparks
+  if (fx.smoke && fx.smoke.length > 0) {
+    ctx.save();
+    for (const sm of fx.smoke) {
+      const a = Math.max(0, sm.life / sm.maxLife);
+      if (sm.kind === 'smoke') {
+        ctx.fillStyle = `rgba(100, 116, 139, ${(a * 0.36).toFixed(3)})`;
+      } else {
+        ctx.fillStyle = sm.color || '#fb923c';
+        ctx.globalAlpha = a * 0.9;
+      }
+      ctx.beginPath();
+      ctx.arc(sm.x, sm.y, sm.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+    ctx.restore();
+  }
+
+  // Rotating metallic hull debris shards
+  if (fx.debris && fx.debris.length > 0) {
+    ctx.save();
+    for (const db of fx.debris) {
+      const a = Math.max(0, db.life / db.maxLife);
+      ctx.save();
+      ctx.translate(db.x, db.y);
+      ctx.rotate(db.rot);
+      ctx.globalAlpha = a;
+      ctx.fillStyle = db.color;
+      drawPoly(ctx, db.sides || 3, db.size);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(248, 250, 252, 0.72)';
+      ctx.lineWidth = 0.9;
+      ctx.stroke();
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
   for (const bm of fx.beams || []) {
