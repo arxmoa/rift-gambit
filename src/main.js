@@ -1,27 +1,25 @@
 import { createBattleState } from './battle/engine.js';
+import { pickEventForNode, resolveEventChoice } from './core/gambit.js';
 import { ensureSectorMap, selectMapNode } from './core/map-gen.js';
 import { applyOriginSelection, rollOriginProfile } from './core/origin.js';
-import {
-  applyRestAction,
-  buildLightShopStock,
-  buyShopItem,
-  enterBattleReward,
-  resolveBattleReward,
-  resolveQuickEvent,
-} from './core/rewards.js';
+import { applyRestAction, enterBattleReward, resolveBattleReward } from './core/rewards.js';
 import { generateSeed, sanitizeSeed } from './core/rng.js';
 import { PHASES, createInitialRun, transitionPhase } from './core/run-state.js';
+import { buildShopInventory, purchaseShopItem } from './core/shop.js';
 import { initPwa, readSeedFromUrl } from './platform/pwa.js';
 import { clearRun, loadPrefs, loadRun, savePrefs, saveRun } from './platform/storage.js';
 import { createBattleController, getBattleElements } from './ui/battle-view.js';
+import {
+  renderEventOutcomeView,
+  renderEventView,
+  renderShopView,
+} from './ui/event-shop-view.js';
 import { getMapElements, renderMapScreen } from './ui/map-view.js';
 import {
   getNodeElements,
   renderOutcomeView,
-  renderQuickEventView,
   renderRestView,
   renderRewardView,
-  renderShopView,
 } from './ui/node-view.js';
 import { getOriginElements, renderOriginScreen } from './ui/origin-view.js';
 import { getShellElements, renderTitleScreen, showPwaNotice } from './ui/shell-view.js';
@@ -37,6 +35,7 @@ let activeRun = loadRun();
 let originSession = null;
 let restUiState = { showPurgeList: false };
 let shopSession = null;
+let pendingEventOutcome = null;
 
 const battleController = createBattleController(battleEls, {
   initialAimMode: prefs.aimMode,
@@ -54,8 +53,7 @@ const battleController = createBattleController(battleEls, {
       openTitle();
       return;
     }
-    const nextRun = enterBattleReward(activeRun, finishedBattle);
-    commitAndRoute(nextRun);
+    commitAndRoute(enterBattleReward(activeRun, finishedBattle));
   },
 });
 
@@ -69,6 +67,7 @@ function hideAllScreens() {
 
 function openTitle() {
   hideAllScreens();
+  pendingEventOutcome = null;
   const urlSeed = readSeedFromUrl();
   const initialSeed = urlSeed || (activeRun ? activeRun.seed : generateSeed());
   renderTitleScreen(shellEls, activeRun, initialSeed);
@@ -114,13 +113,20 @@ function routeActiveRun() {
     openTitle();
     return;
   }
-
   if (activeRun.phase === PHASES.ORIGIN_ROLL) {
     openOriginRoll();
     return;
   }
 
   hideAllScreens();
+
+  if (pendingEventOutcome) {
+    renderEventOutcomeView(nodeEls, pendingEventOutcome, () => {
+      pendingEventOutcome = null;
+      routeActiveRun();
+    });
+    return;
+  }
 
   if (activeRun.phase === PHASES.MAP) {
     activeRun = ensureSectorMap(activeRun);
@@ -146,24 +152,16 @@ function routeActiveRun() {
 
   if (activeRun.phase === PHASES.REWARD && activeRun.pendingReward) {
     renderRewardView(nodeEls, activeRun, {
-      onPickCard(cardId) {
-        commitAndRoute(resolveBattleReward(activeRun, cardId));
-      },
-      onSkip() {
-        commitAndRoute(resolveBattleReward(activeRun, null));
-      },
+      onPickCard: (cardId) => commitAndRoute(resolveBattleReward(activeRun, cardId)),
+      onSkip: () => commitAndRoute(resolveBattleReward(activeRun, null)),
     });
     return;
   }
 
   if (activeRun.phase === PHASES.REST) {
     renderRestView(nodeEls, activeRun, restUiState, {
-      onHeal() {
-        commitAndRoute(applyRestAction(activeRun, 'heal'));
-      },
-      onReinforce() {
-        commitAndRoute(applyRestAction(activeRun, 'reinforce'));
-      },
+      onHeal: () => commitAndRoute(applyRestAction(activeRun, 'heal')),
+      onReinforce: () => commitAndRoute(applyRestAction(activeRun, 'reinforce')),
       onTogglePurge(flag) {
         restUiState = { showPurgeList: flag };
         routeActiveRun();
@@ -177,26 +175,35 @@ function routeActiveRun() {
   }
 
   if (activeRun.phase === PHASES.SHOP) {
-    if (!shopSession || shopSession.key !== `${activeRun.sector}-${activeRun.floor}`) {
+    const shopKey = `${activeRun.sector}-${activeRun.floor}`;
+    if (!shopSession || shopSession.key !== shopKey) {
       shopSession = {
-        key: `${activeRun.sector}-${activeRun.floor}`,
-        stock: buildLightShopStock(activeRun),
-        boughtIds: new Set(),
+        key: shopKey,
+        inventory: buildShopInventory(activeRun),
+        boughtKeys: new Set(),
+        showPurgeDeck: false,
       };
     }
-    renderShopView(nodeEls, activeRun, shopSession.stock, shopSession.boughtIds, {
-      onBuyCard(item) {
-        const res = buyShopItem(activeRun, { kind: 'card', ...item });
+    renderShopView(nodeEls, activeRun, shopSession, {
+      onBuy(action, key) {
+        const res = purchaseShopItem(activeRun, action);
         if (res.ok) {
-          shopSession.boughtIds.add(item.cardId);
+          shopSession.boughtKeys.add(key);
           commitAndRoute(res.run);
         }
       },
-      onBuyHeal() {
-        const res = buyShopItem(activeRun, { kind: 'heal' });
+      onToggleDeckPurge(flag) {
+        shopSession.showPurgeDeck = flag;
+        routeActiveRun();
+      },
+      onPurgeDeckCard(deckIndex) {
+        const res = purchaseShopItem(activeRun, { kind: 'purge-card', deckIndex });
+        shopSession.showPurgeDeck = false;
         if (res.ok) {
-          shopSession.boughtIds.add('__heal__');
+          shopSession.boughtKeys.add('purge-deck');
           commitAndRoute(res.run);
+        } else {
+          routeActiveRun();
         }
       },
       onLeave() {
@@ -208,11 +215,11 @@ function routeActiveRun() {
   }
 
   if (activeRun.phase === PHASES.EVENT) {
-    renderQuickEventView(nodeEls, activeRun, {
-      onResolve(mode) {
-        const { run } = resolveQuickEvent(activeRun, mode);
-        commitAndRoute(run);
-      },
+    const event = pickEventForNode(activeRun);
+    renderEventView(nodeEls, activeRun, event, (choiceId) => {
+      const { run, outcome } = resolveEventChoice(activeRun, event, choiceId);
+      pendingEventOutcome = outcome;
+      commitAndRoute(run);
     });
     return;
   }
@@ -288,6 +295,7 @@ mapEls.btnAbandon.addEventListener('click', () => {
   clearRun();
   activeRun = null;
   originSession = null;
+  pendingEventOutcome = null;
   openTitle();
 });
 

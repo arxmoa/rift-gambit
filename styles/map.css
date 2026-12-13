@@ -90,16 +90,8 @@
   transition: transform 0.12s ease, border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
-.map-node-icon {
-  font-size: 13px;
-  line-height: 1;
-}
-
-.map-node-label {
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 0.02em;
-}
+.map-node-icon { font-size: 13px; line-height: 1; }
+.map-node-label { font-size: 10px; font-weight: 800; letter-spacing: 0.02em; }
 
 .map-node.type-elite { border-color: rgba(249, 115, 22, 0.45); }
 .map-node.type-event { border-color: rgba(167, 139, 250, 0.45); }
@@ -135,9 +127,7 @@
   box-shadow: 0 0 0 1px rgba(251, 191, 36, 0.4) inset, 0 0 16px rgba(251, 191, 36, 0.35);
 }
 
-.map-node.is-selectable:active {
-  transform: translate(-50%, -50%) scale(0.95);
-}
+.map-node.is-selectable:active { transform: translate(-50%, -50%) scale(0.95); }
 
 .map-legend {
   display: flex;
@@ -148,29 +138,18 @@
   color: var(--text-muted);
 }
 
-.node-panel {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
+.node-panel { display: flex; flex-direction: column; gap: 12px; }
+.node-title { margin: 2px 0 0; font-size: 22px; font-weight: 900; letter-spacing: -0.02em; }
+.node-subtitle { margin: 0; font-size: 13px; color: var(--text-muted); }
+.node-body { display: flex; flex-direction: column; gap: 9px; }
 
-.node-title {
-  margin: 2px 0 0;
-  font-size: 22px;
-  font-weight: 900;
-  letter-spacing: -0.02em;
-}
-
-.node-subtitle {
-  margin: 0;
-  font-size: 13px;
-  color: var(--text-muted);
-}
-
-.node-body {
-  display: flex;
-  flex-direction: column;
-  gap: 9px;
+.shop-section-label {
+  margin-top: 6px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: var(--cyan);
+  text-transform: uppercase;
 }
 
 .choice-card {
@@ -191,63 +170,30 @@
   transition: transform 0.1s ease, border-color 0.14s ease;
 }
 
-.choice-card:active:not(:disabled) {
-  transform: scale(0.98);
-}
-
-.choice-card:disabled {
-  opacity: 0.42;
-  cursor: not-allowed;
-}
-
+.choice-card:active:not(:disabled) { transform: scale(0.98); }
+.choice-card:disabled { opacity: 0.42; cursor: not-allowed; }
 .choice-card.tone-amber { border-left-color: var(--amber); }
 .choice-card.tone-emerald { border-left-color: var(--emerald); }
 .choice-card.tone-violet { border-left-color: var(--violet); }
 .choice-card.tone-rose { border-left-color: var(--rose); }
 
-.choice-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.choice-name {
-  font-size: 14px;
-  font-weight: 800;
-}
-
+.choice-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.choice-name { font-size: 14px; font-weight: 800; }
 .choice-tag {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 800;
   padding: 2px 8px;
   border-radius: 999px;
   background: rgba(148, 163, 184, 0.15);
   color: var(--amber);
+  white-space: nowrap;
 }
 
-.choice-desc {
-  font-size: 12px;
-  color: var(--text-muted);
-}
-
-.choice-perfect {
-  font-size: 11px;
-  color: #fde047;
-}
-
-.purge-grid {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 7px;
-}
-
-.summary-grid {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 8px;
-}
+.choice-desc { font-size: 12px; color: var(--text-muted); }
+.choice-perfect { font-size: 11px; color: #fde047; }
+.purge-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 7px; }
+.summary-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
 
 .outcome-banner {
   padding: 12px;
@@ -259,22 +205,10 @@
   text-align: center;
 }
 
-.outcome-banner.is-victory {
-  border-color: rgba(251, 191, 36, 0.55);
-  color: var(--amber);
-}
-
-.outcome-banner.is-defeat {
-  border-color: rgba(251, 113, 133, 0.55);
-  color: var(--rose);
-}
+.outcome-banner.is-victory { border-color: rgba(251, 191, 36, 0.55); color: var(--amber); }
+.outcome-banner.is-defeat { border-color: rgba(251, 113, 133, 0.55); color: var(--rose); }
 
 @media (max-width: 360px) {
-  .map-vitals-grid {
-    grid-template-columns: repeat(2, 1fr);
-  }
-  .map-node {
-    width: 58px;
-    height: 42px;
-  }
+  .map-vitals-grid { grid-template-columns: repeat(2, 1fr); }
+  .map-node { width: 58px; height: 42px; }
 }

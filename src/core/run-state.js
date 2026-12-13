@@ -50,6 +50,7 @@ export function createInitialRun(rawSeed, options = {}) {
     map: null,
     activeNodeType: null,
     pendingReward: null,
+    seenEventIds: [],
     pilot: {
       chassisId: null,
       hp: 60,

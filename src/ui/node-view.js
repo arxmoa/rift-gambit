@@ -1,4 +1,3 @@
-import { computeGambitChance } from '../core/origin.js';
 import { MIN_DECK_SIZE, SKIP_REWARD_CREDITS } from '../core/rewards.js';
 import { getCardById } from '../data/cards.js';
 import { getChassisById } from '../data/chassis.js';
@@ -120,7 +119,7 @@ export function renderRestView(els, run, uiState, handlers) {
     makeChoiceCard({
       name: '프레임 보강',
       tag: '최대 HP +6',
-      desc: `최대 체력과 현재 체력을 영구적으로 +6 증가시킵니다.`,
+      desc: '최대 체력과 현재 체력을 영구적으로 +6 증가시킵니다.',
       tone: 'tone-amber',
       onClick: () => handlers.onReinforce(),
     })
@@ -135,78 +134,6 @@ export function renderRestView(els, run, uiState, handlers) {
       onClick: () => handlers.onTogglePurge(true),
     })
   );
-}
-
-export function renderShopView(els, run, stock, boughtIds, handlers) {
-  els.screen.hidden = false;
-  els.eyebrow.textContent = `SECTOR ${run.sector}-${run.floor} // BLACK MARKET`;
-  els.title.textContent = '암시장 상점';
-  els.subtitle.textContent = `보유 크레딧: ${run.economy.credits} CR · HP ${run.pilot.hp}/${run.pilot.maxHp}`;
-
-  els.body.innerHTML = '';
-  for (const item of stock) {
-    const card = getCardById(item.cardId);
-    if (!card) continue;
-    const sold = boughtIds.has(item.cardId);
-    els.body.appendChild(
-      makeChoiceCard({
-        name: sold ? `${card.name} (구매 완료)` : card.name,
-        tag: `${item.price} CR`,
-        desc: card.desc,
-        perfect: card.perfectDesc || '',
-        tone: 'tone-amber',
-        disabled: sold || run.economy.credits < item.price,
-        onClick: () => handlers.onBuyCard(item),
-      })
-    );
-  }
-
-  const healSold = boughtIds.has('__heal__');
-  els.body.appendChild(
-    makeChoiceCard({
-      name: healSold ? '긴급 수복 킷 (구매 완료)' : '긴급 수복 킷',
-      tag: '35 CR',
-      desc: 'HP +15 회복',
-      tone: 'tone-emerald',
-      disabled: healSold || run.economy.credits < 35 || run.pilot.hp >= run.pilot.maxHp,
-      onClick: () => handlers.onBuyHeal(),
-    })
-  );
-
-  els.actions.innerHTML = '';
-  const leaveBtn = makeEl('button', 'btn btn-primary', '상점 나가기 → 맵 복귀');
-  leaveBtn.type = 'button';
-  leaveBtn.addEventListener('click', () => handlers.onLeave());
-  els.actions.appendChild(leaveBtn);
-}
-
-export function renderQuickEventView(els, run, handlers) {
-  const pct = Math.round(computeGambitChance(0.65, run.pilot.luck) * 100);
-  els.screen.hidden = false;
-  els.eyebrow.textContent = `SECTOR ${run.sector}-${run.floor} // UNKNOWN SIGNAL`;
-  els.title.textContent = '미지 차원 신호 (?)';
-  els.subtitle.textContent = '버려진 전술 비콘이 불안정한 주파수로 응답하고 있습니다. (SL-06에서 15종 사건 풀로 확장 예정)';
-
-  els.body.innerHTML = '';
-  els.body.appendChild(
-    makeChoiceCard({
-      name: '안전 회수 프로토콜',
-      tag: '확정 100%',
-      desc: '크레딧 +28 CR · 질서 +1',
-      tone: 'tone-emerald',
-      onClick: () => handlers.onResolve('safe'),
-    })
-  );
-  els.body.appendChild(
-    makeChoiceCard({
-      name: '암호 코어 강제 해독',
-      tag: `성공 ${pct}%`,
-      desc: '성공: 전술 카드 1장 + 35 CR + 혼돈 +1 / 불행: HP -8 + 심연 +1',
-      tone: 'tone-violet',
-      onClick: () => handlers.onResolve('gambit'),
-    })
-  );
-  els.actions.innerHTML = '';
 }
 
 export function renderOutcomeView(els, run, handlers) {

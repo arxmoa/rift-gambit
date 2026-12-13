@@ -1,6 +1,8 @@
 import { MAP_ROWS, NODE_META, getMapNodeById, getSelectableNodeIds } from '../core/map-gen.js';
 import { getChassisById } from '../data/chassis.js';
+import { getCurseById } from '../data/curses.js';
 import { getFlawById, getQuirkById } from '../data/origin-pool.js';
+import { getRelicById } from '../data/relics.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const COL_X_PCT = [19, 50, 81];
@@ -30,16 +32,16 @@ export function getMapElements() {
 
 function getNodePosPct(node) {
   const x = COL_X_PCT[node.col] ?? 50;
-  // Row 6 (Boss) at top (~10%), Row 0 (Start) at bottom (~90%)
   const t = node.row / Math.max(1, MAP_ROWS - 1);
   const y = 90 - t * 80;
   return { x, y };
 }
 
-function addChip(container, text, cls = '') {
+function addChip(container, text, cls = '', tooltip = '') {
   const el = document.createElement('span');
   el.className = `run-chip ${cls}`.trim();
   el.textContent = text;
+  if (tooltip) el.title = tooltip;
   container.appendChild(el);
 }
 
@@ -61,14 +63,20 @@ export function renderMapScreen(els, run, onSelectNode) {
   els.badges.innerHTML = '';
   for (const qId of run.pilot.quirks) {
     const q = getQuirkById(qId);
-    if (q) addChip(els.badges, q.name);
+    if (q) addChip(els.badges, q.name, '', q.summary);
   }
   if (run.pilot.flaw) {
     const f = getFlawById(run.pilot.flaw);
-    if (f) addChip(els.badges, `결함:${f.name}`, 'is-curse');
+    if (f) addChip(els.badges, `결함:${f.name}`, 'is-curse', f.summary);
   }
-  for (const rId of run.relics) addChip(els.badges, `유물:${rId}`, 'is-relic');
-  for (const cId of run.curses) addChip(els.badges, `저주:${cId}`, 'is-curse');
+  for (const rId of run.relics) {
+    const r = getRelicById(rId);
+    addChip(els.badges, `유물:${r ? r.name : rId}`, 'is-relic', r ? r.summary : '');
+  }
+  for (const cId of run.curses) {
+    const c = getCurseById(cId);
+    addChip(els.badges, `저주:${c ? c.name : cId}`, 'is-curse', c ? c.summary : '');
+  }
 
   els.alignOrder.textContent = `질서 ${run.alignment.order}`;
   els.alignChaos.textContent = `혼돈 ${run.alignment.chaos}`;
@@ -78,7 +86,6 @@ export function renderMapScreen(els, run, onSelectNode) {
   const selectableSet = new Set(getSelectableNodeIds(map));
   const visitedSet = new Set(map.visitedIds || []);
 
-  // Render SVG edges
   els.edgesSvg.innerHTML = '';
   els.edgesSvg.setAttribute('viewBox', '0 0 100 100');
   els.edgesSvg.setAttribute('preserveAspectRatio', 'none');
@@ -106,7 +113,6 @@ export function renderMapScreen(els, run, onSelectNode) {
     }
   }
 
-  // Render node buttons
   els.nodesLayer.innerHTML = '';
   for (const node of map.nodes) {
     const pos = getNodePosPct(node);
@@ -140,9 +146,7 @@ export function renderMapScreen(els, run, onSelectNode) {
     btn.appendChild(icon);
     btn.appendChild(label);
 
-    if (isSelectable) {
-      btn.addEventListener('click', () => onSelectNode(node.id));
-    }
+    if (isSelectable) btn.addEventListener('click', () => onSelectNode(node.id));
     els.nodesLayer.appendChild(btn);
   }
 
