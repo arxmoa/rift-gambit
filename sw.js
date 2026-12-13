@@ -45,6 +45,7 @@
     './src/battle/card-actions.js',
     './src/battle/enemy-turn.js',
     './src/battle/hazards.js',
+    './src/battle/setup.js',
     './src/battle/fx.js',
     './src/battle/fx-renderer.js',
     './src/battle/physics.js',

@@ -1,0 +1,157 @@
+import { resolveBossMutation } from '../core/boss-mutation.js';
+import { collectRunHookSources } from '../core/hook-sources.js';
+import { createRng } from '../core/rng.js';
+import { getChassisById } from '../data/chassis.js';
+import {
+  getEnemyArchetype,
+  getHazardSpec,
+  getSectorTheme,
+  pickEncounterForNode,
+} from '../data/enemies.js';
+import {
+  TURN_DRAW_COUNT,
+  createDeckState,
+  drawCards,
+  pickFirstActionCardUid,
+} from './deck.js';
+import {
+  applyTurnStartHooks,
+  createTurnFlags,
+  planEnemyIntents,
+} from './enemy-turn.js';
+import { createFxState } from './fx.js';
+import { ARENA } from './physics.js';
+
+export function createBattleState(run, options = {}) {
+  const sector = run.sector || 1;
+  const nodeType = options.nodeType || run.activeNodeType || 'battle';
+  const encounter = pickEncounterForNode(
+    nodeType,
+    sector,
+    run.floor || 0,
+    Number.isInteger(options.encounterIndex) ? options.encounterIndex : null
+  );
+  const sectorTheme = getSectorTheme(sector);
+  const bossMutation = nodeType === 'boss' ? resolveBossMutation(run, sector) : null;
+  const sectorScale = 1 + Math.max(0, sector - 1) * 0.16;
+  const rng = createRng(run.seed, `battle:s${sector}:f${run.floor}:${encounter.id}`);
+  const chassis = getChassisById(run.pilot.chassisId) || getChassisById('ronin');
+  const cardIds = run.deck && run.deck.length ? run.deck : chassis.starterDeck;
+  const deck = createDeckState(cardIds, rng.fork('deck'));
+
+  const enemies = encounter.enemies.map((spec, i) => {
+    const arch = getEnemyArchetype(spec.archetype);
+    const isBossUnit = arch.tier === 'boss';
+    const hpMult = isBossUnit && bossMutation ? bossMutation.hpMult : 1;
+    const scaledHp = Math.max(12, Math.round(arch.maxHp * sectorScale * hpMult));
+    return {
+      id: `e-${i + 1}`,
+      archetype: arch.id,
+      tier: arch.tier || 'normal',
+      name: arch.name,
+      shape: arch.shape,
+      x: spec.x,
+      y: spec.y,
+      vx: 0,
+      vy: 0,
+      radius: arch.radius,
+      mass: arch.mass,
+      color: arch.color,
+      hp: scaledHp,
+      maxHp: scaledHp,
+      shield: isBossUnit && bossMutation ? bossMutation.startShield : 0,
+      attackBonus: isBossUnit && bossMutation ? bossMutation.attackBonus : 0,
+      intentCycle: isBossUnit && bossMutation && bossMutation.intentCycle ? bossMutation.intentCycle : null,
+      openingGuard: Boolean(isBossUnit && bossMutation && bossMutation.openingGuard),
+      mark: 0,
+      vulnerable: 0,
+      hitFlash: 0,
+      cycleOffset: i,
+      intent: null,
+    };
+  });
+
+  const hazardSpecs = [...encounter.hazards];
+  if (bossMutation && bossMutation.extraHazard) hazardSpecs.push(bossMutation.extraHazard);
+  const hazards = hazardSpecs.map((spec, i) => ({
+    id: `h-${i + 1}`,
+    ...getHazardSpec(spec.type),
+    x: spec.x,
+    y: spec.y,
+    alive: true,
+    pulsedThisDash: false,
+  }));
+
+  const bonusCr = bossMutation ? bossMutation.bonusCredits : 0;
+  const baseCredits = Math.round(encounter.creditsReward * (1 + Math.max(0, sector - 1) * 0.1)) + bonusCr;
+
+  const state = {
+    encounterId: encounter.id,
+    encounterName: encounter.name,
+    nodeType,
+    sector,
+    sectorTheme,
+    bossMutation,
+    creditsReward: baseCredits,
+    phase: 'PLAYER_TURN',
+    turn: 1,
+    rng,
+    chassisId: chassis.id,
+    hookSources: collectRunHookSources(run),
+    timingAssist: Boolean(options.timingAssist),
+    strictDeck: Boolean(options.strictDeck),
+    perfectWindowMs: run.pilot.perfectWindowMs || 180,
+    luck: run.pilot.luck || 0,
+    deck,
+    selectedCardUid: null,
+    activeAction: null,
+    timing: null,
+    turnFlags: createTurnFlags(),
+    player: {
+      x: ARENA.width * 0.5,
+      y: ARENA.height - 74,
+      vx: 0,
+      vy: 0,
+      angle: -Math.PI * 0.5,
+      radius: 14,
+      hp: run.pilot.hp,
+      maxHp: run.pilot.maxHp,
+      shield: bossMutation ? bossMutation.playerStartShield : 0,
+      energy: run.pilot.energyMax + (bossMutation ? bossMutation.playerStartEnergy : 0),
+      energyMax: run.pilot.energyMax,
+      baseDashDamage: (run.pilot.baseDashDamage || 10) + (bossMutation ? bossMutation.playerDashBonus : 0),
+      maxBounces: run.pilot.maxBounces || 1,
+      dashTimer: 0,
+      bouncesLeft: 0,
+      bounceCount: 0,
+      dashHitIds: new Set(),
+      trail: [],
+      hitFlash: 0,
+    },
+    enemies,
+    hazards,
+    pairCooldowns: new Map(),
+    fx: createFxState(),
+    metrics: {
+      bankShots: 0,
+      wallSlams: 0,
+      chainHits: 0,
+      barrelsDetonated: 0,
+      bumperHits: 0,
+      gravityPulses: 0,
+      totalDamageDealt: 0,
+      perfectTimings: 0,
+    },
+    logs: [
+      bossMutation && bossMutation.id !== 'standard'
+        ? `[${encounter.name}] 보스 변이 발동: ${bossMutation.name}!`
+        : `[${encounter.name}] ${sectorTheme.name} 교전 개시 (${sectorTheme.hazardName})`,
+    ],
+  };
+
+  const extraDraw = applyTurnStartHooks(state);
+  drawCards(deck, Math.max(1, TURN_DRAW_COUNT + extraDraw), rng);
+  state.selectedCardUid = pickFirstActionCardUid(deck, state.player.energy);
+  planEnemyIntents(state);
+  return state;
+}
