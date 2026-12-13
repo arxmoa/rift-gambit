@@ -53,20 +53,23 @@ if (urlParams.ascension !== null) {
 
 const tapAudio = () => { Audio.unlockAudio(); Audio.playUiTap(); };
 
+function updatePrefs(patch) {
+  prefs = { ...prefs, ...patch };
+  Store.savePrefs(prefs);
+}
+
 function toggleBgm() {
   Audio.unlockAudio();
-  prefs = { ...prefs, bgmMuted: !prefs.bgmMuted };
+  updatePrefs({ bgmMuted: !prefs.bgmMuted });
   Bgm.setBgmMuted(prefs.bgmMuted);
-  Store.savePrefs(prefs);
   Audio.playUiTap();
   if (!shellEls.titleScreen.hidden) renderTitle();
   guideController.syncAudioButtons();
 }
 
 function toggleSfx() {
-  prefs = { ...prefs, sfxMuted: !prefs.sfxMuted };
+  updatePrefs({ sfxMuted: !prefs.sfxMuted });
   Audio.setSfxMuted(prefs.sfxMuted);
-  Store.savePrefs(prefs);
   if (!prefs.sfxMuted) tapAudio();
   if (!shellEls.titleScreen.hidden) renderTitle();
   guideController.syncAudioButtons();
@@ -81,14 +84,14 @@ const guideController = createGuideController(getGuideElements(), {
 
 const storyController = createStoryController(getStoryElements(), {
   onTap: tapAudio,
-  onVoiceBlip(speakerId, stepIdx) { Audio.playVoiceBlip(speakerId, stepIdx); },
+  onVoiceBlip: (speakerId, stepIdx) => Audio.playVoiceBlip(speakerId, stepIdx),
 });
 
 const battleController = createBattleController(battleEls, {
   initialAimMode: prefs.aimMode,
   initialTimingAssist: prefs.timingAssist,
-  onAimModeChange(nextMode) { prefs = { ...prefs, aimMode: nextMode }; Store.savePrefs(prefs); },
-  onTimingAssistChange(nextAssist) { prefs = { ...prefs, timingAssist: nextAssist }; Store.savePrefs(prefs); },
+  onAimModeChange: (aimMode) => updatePrefs({ aimMode }),
+  onTimingAssistChange: (timingAssist) => updatePrefs({ timingAssist }),
   onComplete(finishedBattle) {
     if (!activeRun) return openTitle();
     commitAndRoute(enterBattleReward(activeRun, finishedBattle));
@@ -98,9 +101,9 @@ const battleController = createBattleController(battleEls, {
 const onboardingController = createOnboardingController(getOnboardingElements(), {
   onTap: tapAudio,
   getPrefs: () => prefs,
-  onPrefsChange(patch) { prefs = { ...prefs, ...patch }; Store.savePrefs(prefs); battleController.syncPrefs(prefs); },
-  onReplayFromGuide() { guideController.close(); },
-  onDismiss({ dontShowAgain }) { prefs = applyOnboardingDismiss(prefs, { dontShowAgain }); Store.savePrefs(prefs); },
+  onPrefsChange(patch) { updatePrefs(patch); battleController.syncPrefs(prefs); },
+  onReplayFromGuide: () => guideController.close(),
+  onDismiss: ({ dontShowAgain }) => updatePrefs(applyOnboardingDismiss(prefs, { dontShowAgain })),
 });
 
 function hideAllScreens() {
@@ -215,10 +218,7 @@ function routeActiveRun() {
   const storyScene = getPendingStoryScene(activeRun);
   if (storyScene) {
     Bgm.setBgmTheme(Bgm.resolveBgmTheme({ storySceneId: storyScene.id }));
-    storyController.open(storyScene, (doneScene, choiceId) => {
-      const { run } = resolveStoryScene(activeRun, doneScene, choiceId);
-      commitAndRoute(run);
-    });
+    storyController.open(storyScene, (doneScene, choiceId) => commitAndRoute(resolveStoryScene(activeRun, doneScene, choiceId).run));
     return;
   }
 
@@ -238,14 +238,7 @@ function routeActiveRun() {
   if (activeRun.phase === PHASES.BATTLE) {
     const useTiming = activeRun.storyMode ? false : prefs.timingAssist;
     battleController.syncPrefs({ timingAssist: useTiming, aimMode: prefs.aimMode });
-    battleController.start(
-      createBattleState(activeRun, {
-        timingAssist: useTiming,
-        strictDeck: true,
-        animateEnemyTurn: true,
-        nodeType: activeRun.activeNodeType || 'battle',
-      })
-    );
+    battleController.start(createBattleState(activeRun, { timingAssist: useTiming, strictDeck: true, animateEnemyTurn: true, nodeType: activeRun.activeNodeType || 'battle' }));
     return;
   }
   if (activeRun.phase === PHASES.REWARD && activeRun.pendingReward) {
@@ -259,8 +252,8 @@ function routeActiveRun() {
     renderRestView(nodeEls, activeRun, restUiState, {
       onHeal: () => { Audio.playShopBuy(); commitAndRoute(applyRestAction(activeRun, 'heal')); },
       onReinforce: () => { Audio.playShopBuy(); commitAndRoute(applyRestAction(activeRun, 'reinforce')); },
-      onTogglePurge(flag) { Audio.playUiTap(); restUiState = { showPurgeList: flag }; routeActiveRun(); },
-      onPurgeCard(deckIndex) { Audio.playUiTap(); restUiState = { showPurgeList: false }; commitAndRoute(applyRestAction(activeRun, 'purge', { deckIndex })); },
+      onTogglePurge: (flag) => { Audio.playUiTap(); restUiState = { showPurgeList: flag }; routeActiveRun(); },
+      onPurgeCard: (deckIndex) => { Audio.playUiTap(); restUiState = { showPurgeList: false }; commitAndRoute(applyRestAction(activeRun, 'purge', { deckIndex })); },
     });
     return;
   }
@@ -271,14 +264,14 @@ function routeActiveRun() {
     }
     renderShopView(nodeEls, activeRun, shopSession, {
       onBuy(action, key) { const res = purchaseShopItem(activeRun, action); if (res.ok) { Audio.playShopBuy(); shopSession.boughtKeys.add(key); commitAndRoute(res.run); } },
-      onToggleDeckPurge(flag) { Audio.playUiTap(); shopSession.showPurgeDeck = flag; routeActiveRun(); },
+      onToggleDeckPurge: (flag) => { Audio.playUiTap(); shopSession.showPurgeDeck = flag; routeActiveRun(); },
       onPurgeDeckCard(deckIndex) {
         const res = purchaseShopItem(activeRun, { kind: 'purge-card', deckIndex });
         shopSession.showPurgeDeck = false;
         if (res.ok) { Audio.playShopBuy(); shopSession.boughtKeys.add('purge-deck'); commitAndRoute(res.run); }
         else routeActiveRun();
       },
-      onLeave() { Audio.playUiTap(); shopSession = null; commitAndRoute(transitionPhase(activeRun, PHASES.MAP, '상점을 떠나 분기 맵으로 복귀했습니다.')); },
+      onLeave: () => { Audio.playUiTap(); shopSession = null; commitAndRoute(transitionPhase(activeRun, PHASES.MAP, '상점을 떠나 분기 맵으로 복귀했습니다.')); },
     });
     return;
   }
@@ -292,10 +285,7 @@ function routeActiveRun() {
     });
     return;
   }
-  if (activeRun.phase === PHASES.VICTORY || activeRun.phase === PHASES.DEFEAT) {
-    renderOutcomeScreen(activeRun);
-    return;
-  }
+  if (activeRun.phase === PHASES.VICTORY || activeRun.phase === PHASES.DEFEAT) return renderOutcomeScreen(activeRun);
   openTitle();
 }
 
@@ -307,11 +297,11 @@ function commitAndRoute(nextRun) {
   routeActiveRun();
 }
 
-shellEls.btnModeStory.addEventListener('click', () => { tapAudio(); prefs = { ...prefs, storyMode: true }; Store.savePrefs(prefs); renderTitle(); });
-shellEls.btnModeTactical.addEventListener('click', () => { tapAudio(); prefs = { ...prefs, storyMode: false }; Store.savePrefs(prefs); renderTitle(); });
+shellEls.btnModeStory.addEventListener('click', () => { tapAudio(); updatePrefs({ storyMode: true }); renderTitle(); });
+shellEls.btnModeTactical.addEventListener('click', () => { tapAudio(); updatePrefs({ storyMode: false }); renderTitle(); });
 shellEls.btnRandomSeed.addEventListener('click', () => { tapAudio(); shellEls.seedInput.value = generateSeed(); });
-shellEls.btnAscPrev.addEventListener('click', () => { tapAudio(); prefs = { ...prefs, ascension: clampAscension(prefs.ascension - 1) }; Store.savePrefs(prefs); renderTitle(); });
-shellEls.btnAscNext.addEventListener('click', () => { tapAudio(); prefs = { ...prefs, ascension: clampAscension(prefs.ascension + 1) }; Store.savePrefs(prefs); renderTitle(); });
+shellEls.btnAscPrev.addEventListener('click', () => { tapAudio(); updatePrefs({ ascension: clampAscension(prefs.ascension - 1) }); renderTitle(); });
+shellEls.btnAscNext.addEventListener('click', () => { tapAudio(); updatePrefs({ ascension: clampAscension(prefs.ascension + 1) }); renderTitle(); });
 shellEls.btnOpenCodex.addEventListener('click', () => { tapAudio(); openCodex(); });
 codexEls.btnClose.addEventListener('click', () => { Audio.playUiTap(); openTitle(); });
 shellEls.btnNewRun.addEventListener('click', () => { tapAudio(); startFreshRun(shellEls.seedInput.value); });
