@@ -2,11 +2,13 @@ import { getCardById, getRewardCardPool } from '../data/cards.js';
 import { getCurseById, pickRandomCurse } from '../data/curses.js';
 import { EVENT_POOL } from '../data/events.js';
 import { getRelicById, pickRandomRelic } from '../data/relics.js';
+import { getFlagLabel } from '../data/story-chains.js';
 import { collectRunHookSources } from './hook-sources.js';
 import { HOOK_EVENTS, runHook } from './hooks.js';
 import { computeGambitChance } from './origin.js';
 import { createRng } from './rng.js';
 import { PHASES, addChronicleEntry, adjustAlignment, transitionPhase } from './run-state.js';
+import { addStoryFlags, pickStoryChainEvent } from './story.js';
 
 function clamp(v, min, max) {
   return Math.max(min, Math.min(max, v));
@@ -34,6 +36,9 @@ export function computeEventOdds(run, choice) {
 }
 
 export function pickEventForNode(run) {
+  const chainEvent = pickStoryChainEvent(run);
+  if (chainEvent) return chainEvent;
+
   const seen = new Set(run.seenEventIds || []);
   const unseen = EVENT_POOL.filter((e) => !seen.has(e.id));
   const pool = unseen.length > 0 ? unseen : EVENT_POOL;
@@ -134,8 +139,7 @@ function applyEventEffect(run, effect, rng, now) {
 
   if (effect.addCard) {
     const pool = getRewardCardPool(next.pilot.chassisId);
-    const filtered =
-      effect.addCard === 'rare' ? pool.filter((c) => c.rarity === 'rare') : pool;
+    const filtered = effect.addCard === 'rare' ? pool.filter((c) => c.rarity === 'rare') : pool;
     const chosen = filtered.length > 0 ? rng.pick(filtered) : pool[0];
     if (chosen) {
       next.deck.push(chosen.id);
@@ -148,7 +152,13 @@ function applyEventEffect(run, effect, rng, now) {
     next = adjustAlignment(next, effect.alignment, '', now);
   }
 
-  return { run: next, notes };
+  const rawFlags = [];
+  if (effect.addFlag) rawFlags.push(effect.addFlag);
+  if (Array.isArray(effect.addFlags)) rawFlags.push(...effect.addFlags);
+  const flagRes = addStoryFlags(next, rawFlags, now);
+  next = flagRes.run;
+
+  return { run: next, notes, addedFlags: flagRes.added };
 }
 
 export function resolveEventChoice(run, event, choiceId, now = new Date().toISOString()) {
@@ -206,6 +216,15 @@ export function resolveEventChoice(run, event, choiceId, now = new Date().toISOS
     updatedAt: now,
   };
 
+  if (event.chainId && event.stage === 2) {
+    next = addStoryFlags(next, [`chain_done:${event.chainId}`], now).run;
+  }
+
+  const visibleFlags = applied.addedFlags.filter((f) => !f.startsWith('chain_done:'));
+  const storyOpened = Boolean(
+    event.chainId && event.stage === 1 && !applied.addedFlags.includes(`chain_done:${event.chainId}`)
+  );
+
   const tierTitle =
     tier === 'crit'
       ? '대성공!'
@@ -239,6 +258,10 @@ export function resolveEventChoice(run, event, choiceId, now = new Date().toISOS
       summary,
       odds,
       triggerBattle,
+      chainId: event.chainId || null,
+      stage: event.stage || null,
+      storyOpened,
+      flagLabels: visibleFlags.map((f) => getFlagLabel(f)),
     },
   };
 }

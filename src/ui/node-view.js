@@ -1,6 +1,8 @@
 import { MIN_DECK_SIZE, SKIP_REWARD_CREDITS } from '../core/rewards.js';
+import { evaluateChronicleProfile } from '../core/story.js';
 import { getCardById } from '../data/cards.js';
 import { getChassisById } from '../data/chassis.js';
+import { getFlagLabel } from '../data/story-chains.js';
 
 const EXEC_LABEL = Object.freeze({
   slingshot: '슬링샷',
@@ -139,20 +141,31 @@ export function renderRestView(els, run, uiState, handlers) {
 export function renderOutcomeView(els, run, handlers) {
   const win = run.phase === 'VICTORY';
   const ch = getChassisById(run.pilot.chassisId);
+  const profile = evaluateChronicleProfile(run);
   els.screen.hidden = false;
   els.eyebrow.textContent = win ? 'RUN COMPLETED // VICTORY' : 'SIGNAL LOST // DEFEAT';
   els.title.textContent = win ? '차원 균열 제압 성공!' : '탐색 실패 (GAME OVER)';
-  els.subtitle.textContent = `SEED ${run.seed} · ${ch ? ch.name : '-'} (${run.pilot.originGrade || '-'}급)`;
+  els.subtitle.textContent = `SEED ${run.seed} · ${ch ? ch.name : '-'} (${run.pilot.originGrade || '-'}급) · ${profile.route.endingTitle}`;
 
   els.body.innerHTML = '';
   const banner = makeEl(
     'div',
     `outcome-banner ${win ? 'is-victory' : 'is-defeat'}`,
     win
-      ? `전체 ${run.maxSectors}개 섹터의 보스를 모두 격파했습니다!`
+      ? `[${profile.route.title}] 전체 ${run.maxSectors}개 섹터의 보스를 모두 격파했습니다!`
       : `섹터 ${run.sector}-${run.floor}에서 기체가 파괴되었습니다.`
   );
   els.body.appendChild(banner);
+
+  if (profile.storyArcFlags.length > 0) {
+    els.body.appendChild(
+      makeEl(
+        'div',
+        'story-flag-banner',
+        `달성 연쇄 스토리: ${profile.storyArcFlags.map((f) => getFlagLabel(f)).join(' · ')}`
+      )
+    );
+  }
 
   const grid = makeEl('div', 'summary-grid');
   const pairs = [

@@ -1,4 +1,5 @@
 import { MAP_ROWS, NODE_META, getMapNodeById, getSelectableNodeIds } from '../core/map-gen.js';
+import { evaluateChronicleProfile } from '../core/story.js';
 import { getChassisById } from '../data/chassis.js';
 import { getCurseById } from '../data/curses.js';
 import { getFlawById, getQuirkById } from '../data/origin-pool.js';
@@ -21,6 +22,7 @@ export function getMapElements() {
     alignOrder: document.getElementById('map-align-order'),
     alignChaos: document.getElementById('map-align-chaos'),
     alignRift: document.getElementById('map-align-rift'),
+    chronicleStatus: document.getElementById('map-chronicle-status'),
     canvasWrap: document.getElementById('map-canvas-wrap'),
     edgesSvg: document.getElementById('map-edges-svg'),
     nodesLayer: document.getElementById('map-nodes-layer'),
@@ -43,6 +45,36 @@ function addChip(container, text, cls = '', tooltip = '') {
   el.textContent = text;
   if (tooltip) el.title = tooltip;
   container.appendChild(el);
+}
+
+function renderChronicleStatus(container, run) {
+  const profile = evaluateChronicleProfile(run);
+  container.innerHTML = '';
+
+  const head = document.createElement('div');
+  head.className = 'chronicle-head';
+  const routeEl = document.createElement('strong');
+  routeEl.className = `route-tone-${profile.route.tone}`;
+  routeEl.textContent = profile.route.title;
+  const tierEl = document.createElement('span');
+  tierEl.className = 'chronicle-tier';
+  tierEl.textContent = `${profile.tierLabel} · 완료 ${profile.completedChains.length}/10`;
+  head.appendChild(routeEl);
+  head.appendChild(tierEl);
+  container.appendChild(head);
+
+  if (profile.activeChains.length > 0) {
+    const strip = document.createElement('div');
+    strip.className = 'badge-strip';
+    for (const c of profile.activeChains) {
+      addChip(
+        strip,
+        `추적 중: ${c.name} (${c.branch === 'success' ? '성공' : '불행'})`,
+        c.branch === 'success' ? 'is-relic' : 'is-curse'
+      );
+    }
+    container.appendChild(strip);
+  }
 }
 
 export function renderMapScreen(els, run, onSelectNode) {
@@ -81,6 +113,7 @@ export function renderMapScreen(els, run, onSelectNode) {
   els.alignOrder.textContent = `질서 ${run.alignment.order}`;
   els.alignChaos.textContent = `혼돈 ${run.alignment.chaos}`;
   els.alignRift.textContent = `심연 ${run.alignment.rift}`;
+  renderChronicleStatus(els.chronicleStatus, run);
 
   const map = run.map;
   const selectableSet = new Set(getSelectableNodeIds(map));

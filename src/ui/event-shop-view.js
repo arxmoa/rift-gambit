@@ -27,7 +27,15 @@ function makeChoiceCard({ name, tag, desc, subNote = '', tone = '', disabled = f
 
 export function renderEventView(els, run, event, onSelectChoice) {
   els.screen.hidden = false;
-  els.eyebrow.textContent = `SECTOR ${run.sector}-${run.floor} // GAMBIT SIGNAL`;
+  if (event.chainId && event.stage === 2) {
+    const branchText = event.branch === 'success' ? '이전 [성공] 분기 후속' : '이전 [불행] 분기 후속';
+    els.eyebrow.textContent = `CHRONICLE SEQUEL // ${branchText}`;
+  } else if (event.chainId && event.stage === 1) {
+    els.eyebrow.textContent = `CHRONICLE PRELUDE // 연쇄 사건 발단`;
+  } else {
+    els.eyebrow.textContent = `SECTOR ${run.sector}-${run.floor} // GAMBIT SIGNAL`;
+  }
+
   els.title.textContent = event.title;
   els.subtitle.textContent = `${event.prompt} (HP ${run.pilot.hp}/${run.pilot.maxHp} · ${run.economy.credits} CR · Luck ${run.pilot.luck >= 0 ? `+${run.pilot.luck}` : run.pilot.luck})`;
 
@@ -82,6 +90,19 @@ export function renderEventOutcomeView(els, outcome, onContinue) {
         ? 'outcome-banner is-defeat'
         : 'outcome-banner';
   els.body.appendChild(makeEl('div', bannerCls, outcome.summary));
+
+  if (outcome.flagLabels && outcome.flagLabels.length > 0) {
+    const suffix = outcome.storyOpened
+      ? ' — 이후 ? 노드에서 분기 후속 사건이 등장합니다.'
+      : '';
+    els.body.appendChild(
+      makeEl(
+        'div',
+        'story-flag-banner',
+        `크로니클 기록: [${outcome.flagLabels.join(', ')}]${suffix}`
+      )
+    );
+  }
 
   if (outcome.odds) {
     const sPct = Math.round(outcome.odds.successChance * 100);
