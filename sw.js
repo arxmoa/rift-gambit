@@ -60,6 +60,7 @@
     './src/data/guide-mechanics.js',
     './src/data/guide-strategy.js',
     './src/data/guide.js',
+    './src/battle/backdrop.js',
     './src/battle/deck.js',
     './src/battle/timing.js',
     './src/battle/tooltips.js',

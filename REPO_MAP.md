@@ -39,10 +39,11 @@ Compact index of files, responsibilities, and coupled files for coding and audit
 | `src/data/events*.js` | 15 standalone `?` events (`events-a`, `events-b`, `events`) | `src/core/gambit.js` |
 | `src/data/story-chains*.js` | 10 branching story chains (30 prelude/sequel events) + Korean flag labels | `src/core/story.js` |
 | `src/data/guide*.js` | In-game Tactical Guide: basics, glossary, effects, 7 synergies, tips, live 90-item lookup | `src/ui/guide-view.js`, `tests/guide.test.mjs` |
-| `src/battle/ships.js` | Starfield orbital background & 3-chassis vector starship renderer (`ronin`/`volt`/`aegis`) | `src/battle/renderer.js`, `src/battle/enemy-ships.js` |
-| `src/battle/enemy-ships.js` | Aim-rotating enemy starships, elite rank aura, and capital-ship boss renderer | `src/battle/renderer.js`, `src/data/enemies.js` |
+| `src/battle/backdrop.js` | 3-sector space backdrop (planet/satellite, prism nebula, black hole) + 3-layer parallax stars | `src/battle/renderer.js`, `sw.js` |
+| `src/battle/ships.js` | Shaded 3-chassis vector starships (`ronin`/`volt`/`aegis`), glass canopies & dash afterimages | `src/battle/renderer.js`, `src/battle/enemy-ships.js` |
+| `src/battle/enemy-ships.js` | Shaded aim-rotating enemy starships, glowing cores, elite aura & dual-ring capital bosses | `src/battle/renderer.js`, `src/data/enemies.js` |
 | `src/battle/tooltips.js` | Pure Korean intent formatter, threat summary, slingshot damage estimator & keyword tooltips | `src/ui/battle-hud.js`, `src/battle/enemy-turn.js`, `tests/battle-tooltips.test.mjs` |
-| `src/battle/*` | Battle setup, engine, sequential enemy-turn, deck, timing, card-actions, hazards, physics, beam FX, renderer | `src/ui/battle-view.js`, `tests/visual-anim.test.mjs` |
+| `src/battle/*` | Battle setup, engine, enemy-turn, deck, timing, card-actions, physics, debris/smoke/vignette FX, renderer | `src/ui/battle-view.js`, `tests/visual-anim.test.mjs` |
 | `src/platform/*` | `storage.js`, `pwa.js`, `audio.js`, `share.js` | `src/main.js`, `sw.js` |
 | `src/ui/*` | DOM views: `shell`, `codex`, `guide`, `onboarding`, `story`, `origin`, `map`, `node`, `event-shop`, `battle-hud`, `battle` | `index.html`, `src/main.js` |
 | `scripts/verify.mjs` | Static guard: JS syntax, 300-line budget, SW assets, DOM IDs | `index.html`, `sw.js`, `src/**` |
