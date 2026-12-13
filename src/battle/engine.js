@@ -1,7 +1,7 @@
 import { createRng } from '../core/rng.js';
 import { getCardById } from '../data/cards.js';
 import { getChassisById } from '../data/chassis.js';
-import { SECTOR1_ENCOUNTERS, getEnemyArchetype } from '../data/enemies.js';
+import { getEnemyArchetype, pickEncounterForNode } from '../data/enemies.js';
 import { getFlawById, getQuirkById } from '../data/origin-pool.js';
 import { applyStrikePerfectBonus, fireAimShotCard, playInstantCard } from './card-actions.js';
 import {
@@ -53,10 +53,14 @@ function collectHookSources(run) {
 }
 
 export function createBattleState(run, options = {}) {
-  const idx = Number.isInteger(options.encounterIndex)
-    ? options.encounterIndex % SECTOR1_ENCOUNTERS.length
-    : run.floor % SECTOR1_ENCOUNTERS.length;
-  const encounter = SECTOR1_ENCOUNTERS[idx];
+  const nodeType = options.nodeType || run.activeNodeType || 'battle';
+  const encounter = pickEncounterForNode(
+    nodeType,
+    run.sector || 1,
+    run.floor || 0,
+    Number.isInteger(options.encounterIndex) ? options.encounterIndex : null
+  );
+  const sectorScale = 1 + Math.max(0, (run.sector || 1) - 1) * 0.25;
   const rng = createRng(run.seed, `battle:s${run.sector}:f${run.floor}:${encounter.id}`);
   const chassis = getChassisById(run.pilot.chassisId) || getChassisById('ronin');
   const cardIds = run.deck && run.deck.length ? run.deck : chassis.starterDeck;
@@ -65,6 +69,7 @@ export function createBattleState(run, options = {}) {
 
   const enemies = encounter.enemies.map((spec, i) => {
     const arch = getEnemyArchetype(spec.archetype);
+    const scaledHp = Math.round(arch.maxHp * sectorScale);
     return {
       id: `e-${i + 1}`,
       archetype: arch.id,
@@ -77,8 +82,8 @@ export function createBattleState(run, options = {}) {
       radius: arch.radius,
       mass: arch.mass,
       color: arch.color,
-      hp: arch.maxHp,
-      maxHp: arch.maxHp,
+      hp: scaledHp,
+      maxHp: scaledHp,
       shield: 0,
       mark: 0,
       vulnerable: 0,
@@ -99,7 +104,8 @@ export function createBattleState(run, options = {}) {
   const state = {
     encounterId: encounter.id,
     encounterName: encounter.name,
-    creditsReward: encounter.creditsReward,
+    nodeType,
+    creditsReward: Math.round(encounter.creditsReward * (1 + Math.max(0, (run.sector || 1) - 1) * 0.15)),
     phase: BATTLE_PHASES.PLAYER_TURN,
     turn: 1,
     rng,

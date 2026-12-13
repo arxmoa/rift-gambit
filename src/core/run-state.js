@@ -47,6 +47,9 @@ export function createInitialRun(rawSeed, options = {}) {
     sector: 1,
     floor: 0,
     maxSectors: 3,
+    map: null,
+    activeNodeType: null,
+    pendingReward: null,
     pilot: {
       chassisId: null,
       hp: 60,

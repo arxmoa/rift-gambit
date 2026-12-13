@@ -1,5 +1,6 @@
 import { getChassisById } from '../data/chassis.js';
 import { FLAW_POOL, NEOW_PACT_POOL, QUIRK_POOL, getPactById } from '../data/origin-pool.js';
+import { generateSectorMap } from './map-gen.js';
 import { createRng } from './rng.js';
 import { PHASES, addChronicleEntry, adjustAlignment, transitionPhase } from './run-state.js';
 
@@ -77,10 +78,7 @@ export function rollOriginProfile(seed, chassisId, rerollIndex = 0) {
   const quirks = pickDistinctWeighted(rng.fork('quirks'), QUIRK_POOL, 2);
   const flaw = rng.fork('flaw').weightedPick(FLAW_POOL);
 
-  const rawStats = {
-    ...chassis.baseStats,
-    credits: BASE_CREDITS,
-  };
+  const rawStats = { ...chassis.baseStats, credits: BASE_CREDITS };
   addStatMods(rawStats, varianceDelta);
   for (const q of quirks) addStatMods(rawStats, q.statMods);
   addStatMods(rawStats, flaw.statMods);
@@ -209,6 +207,7 @@ export function applyOriginSelection(run, draft, pactId, now = new Date().toISOS
 
   let next = {
     ...run,
+    map: generateSectorMap(run.seed, run.sector),
     pilot: {
       ...run.pilot,
       chassisId: chassis.id,
@@ -232,11 +231,7 @@ export function applyOriginSelection(run, draft, pactId, now = new Date().toISOS
     deck: [...chassis.starterDeck],
     relics: extras.relics,
     curses: extras.curses,
-    stats: {
-      ...run.stats,
-      gambitsWon,
-      gambitsLost,
-    },
+    stats: { ...run.stats, gambitsWon, gambitsLost },
     updatedAt: now,
   };
 
