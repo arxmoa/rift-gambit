@@ -4,18 +4,19 @@ Compact index of files, responsibilities, and coupled files for coding and audit
 
 | Path | Responsibility | Read Together When Changing |
 |---|---|---|
-| `index.html` | App shell: Title, Codex, Origin, Map, Node, Battle (+Intent/Tip bars), Guide modal | `src/ui/*`, `scripts/verify.mjs` |
+| `index.html` | App shell: Title, Codex, Origin, Map, Node, Battle, Guide & Onboarding modals | `src/ui/*`, `scripts/verify.mjs` |
 | `manifest.webmanifest` | PWA metadata and vector icon declaration | `assets/icon.svg`, `sw.js` |
 | `sw.js` | Offline cache lifecycle with timeout and normalized navigation fallback | `index.html`, `src/platform/pwa.js`, `scripts/verify.mjs` |
 | `assets/icon.svg` | Single source of truth vector app icon (`128x128`) | `manifest.webmanifest`, `index.html` |
-| `styles/*.css` | `tokens`, `layout`, `origin`, `battle`, `map`, `codex`, `guide` (all <=300 lines) | `index.html`, `src/ui/*` |
-| `src/main.js` | Entry wiring, Guide/Codex/Origin/Map/Node/Battle routing, audio & share hooks | `src/core/*`, `src/platform/*`, `src/ui/*` |
+| `styles/*.css` | `tokens`, `layout`, `origin`, `battle`, `map`, `codex`, `guide`, `onboarding` (all <=300 lines) | `index.html`, `src/ui/*` |
+| `src/main.js` | Entry wiring, Onboarding/Guide/Codex/Origin/Map/Node/Battle routing | `src/core/*`, `src/platform/*`, `src/ui/*` |
 | `src/core/rng.js` | Pure deterministic Mulberry32 PRNG with isolated named streams | `tests/core.test.mjs`, `src/core/*` |
 | `src/core/run-state.js` | Canonical `RunState` v1 schema, FSM transitions, Ascension & Endless fields | `src/core/*` |
 | `src/core/hooks.js` | Priority-ordered hook pipeline for quirks, relics, and curses | `src/core/hook-sources.js`, `tests/core.test.mjs` |
 | `src/core/hook-sources.js` | Shared collector merging pilot quirks, flaw, relics, and curses | `src/battle/setup.js`, `src/core/gambit.js`, `src/core/map-gen.js` |
 | `src/core/endgame.js` | Ascension A0~A5 cumulative profiles, Endless Abyss scaling & entry | `src/core/origin.js`, `src/core/rewards.js`, `tests/endgame-pack.test.mjs` |
 | `src/core/codex.js` | Pure Codex discovery/unlock tracker, progress stats, and 5 milestones | `src/platform/storage.js`, `src/ui/codex-view.js`, `tests/codex-share.test.mjs` |
+| `src/core/onboarding.js` | Pure 3-step quick onboarding specs, first-visit guard, dismiss/pref updater | `src/ui/onboarding-view.js`, `src/platform/storage.js`, `tests/onboarding.test.mjs` |
 | `src/core/origin.js` | Pure Origin Roll generator, Ascension start penalties/curse, Neow pacts | `src/core/endgame.js`, `src/data/chassis.js`, `tests/origin.test.mjs` |
 | `src/core/map-gen.js` | Deterministic 7-row sector map generator & `ON_NODE_ENTER` hook dispatch | `src/core/run-state.js`, `src/ui/map-view.js`, `tests/map-loop.test.mjs` |
 | `src/core/rewards.js` | Battle reward 3-card draft, rest (Ascension-scaled), Endless boss loop | `src/core/endgame.js`, `src/data/cards.js`, `src/ui/node-view.js` |
@@ -37,6 +38,6 @@ Compact index of files, responsibilities, and coupled files for coding and audit
 | `src/battle/tooltips.js` | Pure Korean intent formatter, threat summary, slingshot damage estimator & keyword tooltips | `src/ui/battle-hud.js`, `src/battle/enemy-turn.js`, `tests/battle-tooltips.test.mjs` |
 | `src/battle/*` | Battle setup, engine, deck, timing, card-actions, hazards, physics, FX/SFX queue, renderer | `src/ui/battle-view.js`, `tests/battle.test.mjs` |
 | `src/platform/*` | `storage.js`, `pwa.js`, `audio.js`, `share.js` | `src/main.js`, `sw.js` |
-| `src/ui/*` | DOM views: `shell`, `codex`, `guide`, `origin`, `map`, `node`, `event-shop`, `battle-hud`, `battle` | `index.html`, `src/main.js` |
+| `src/ui/*` | DOM views: `shell`, `codex`, `guide`, `onboarding`, `origin`, `map`, `node`, `event-shop`, `battle-hud`, `battle` | `index.html`, `src/main.js` |
 | `scripts/verify.mjs` | Static guard: JS syntax, 300-line budget, SW assets, DOM IDs | `index.html`, `sw.js`, `src/**` |
-| `tests/*.test.mjs` | 12 Node test suites (`core`..`codex-share`, `guide`, `battle-tooltips`) | `src/**` |
+| `tests/*.test.mjs` | 13 Node test suites (`core`..`codex-share`, `guide`, `battle-tooltips`, `onboarding`) | `src/**` |

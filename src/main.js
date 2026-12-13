@@ -3,6 +3,7 @@ import { recordRunToCodex, syncDiscoveryToCodex } from './core/codex.js';
 import { clampAscension, enterEndlessAbyss } from './core/endgame.js';
 import { pickEventForNode, resolveEventChoice } from './core/gambit.js';
 import { ensureSectorMap, selectMapNode } from './core/map-gen.js';
+import { applyOnboardingDismiss, shouldShowOnboarding } from './core/onboarding.js';
 import { applyOriginSelection, rollOriginProfile } from './core/origin.js';
 import { applyRestAction, enterBattleReward, resolveBattleReward } from './core/rewards.js';
 import { generateSeed, sanitizeSeed } from './core/rng.js';
@@ -18,6 +19,7 @@ import { renderEventOutcomeView, renderEventView, renderShopView } from './ui/ev
 import { createGuideController, getGuideElements } from './ui/guide-view.js';
 import { getMapElements, renderMapScreen } from './ui/map-view.js';
 import { getNodeElements, renderOutcomeView, renderRestView, renderRewardView } from './ui/node-view.js';
+import { createOnboardingController, getOnboardingElements } from './ui/onboarding-view.js';
 import { getOriginElements, renderOriginScreen } from './ui/origin-view.js';
 import { getShellElements, renderTitleScreen, showPwaNotice, showTitleToast } from './ui/shell-view.js';
 
@@ -27,13 +29,6 @@ const originEls = getOriginElements();
 const mapEls = getMapElements();
 const nodeEls = getNodeElements();
 const battleEls = getBattleElements();
-
-createGuideController(getGuideElements(), {
-  onTap() {
-    Audio.unlockAudio();
-    Audio.playUiTap();
-  },
-});
 
 let prefs = Store.loadPrefs();
 let meta = Store.loadMeta();
@@ -52,6 +47,9 @@ if (urlParams.ascension !== null) {
   Store.savePrefs(prefs);
 }
 
+const tapAudio = () => { Audio.unlockAudio(); Audio.playUiTap(); };
+const guideController = createGuideController(getGuideElements(), { onTap: tapAudio });
+
 const battleController = createBattleController(battleEls, {
   initialAimMode: prefs.aimMode,
   initialTimingAssist: prefs.timingAssist,
@@ -60,6 +58,21 @@ const battleController = createBattleController(battleEls, {
   onComplete(finishedBattle) {
     if (!activeRun) return openTitle();
     commitAndRoute(enterBattleReward(activeRun, finishedBattle));
+  },
+});
+
+const onboardingController = createOnboardingController(getOnboardingElements(), {
+  onTap: tapAudio,
+  getPrefs: () => prefs,
+  onPrefsChange(patch) {
+    prefs = { ...prefs, ...patch };
+    Store.savePrefs(prefs);
+    battleController.syncPrefs(prefs);
+  },
+  onReplayFromGuide() { guideController.close(); },
+  onDismiss({ dontShowAgain }) {
+    prefs = applyOnboardingDismiss(prefs, { dontShowAgain });
+    Store.savePrefs(prefs);
   },
 });
 
@@ -76,22 +89,13 @@ function openTitle(toastMsg = '') {
   hideAllScreens();
   pendingEventOutcome = null;
   const seed = urlParams.seed || (activeRun ? activeRun.seed : generateSeed());
-  renderTitleScreen(shellEls, activeRun, seed, {
-    ascension: prefs.ascension,
-    meta,
-    codex,
-    muted: prefs.muted,
-  });
+  renderTitleScreen(shellEls, activeRun, seed, { ascension: prefs.ascension, meta, codex, muted: prefs.muted });
   showTitleToast(shellEls, toastMsg);
 }
 
 function openCodex() {
   hideAllScreens();
-  renderCodexScreen(codexEls, codex, codexTab, (nextTab) => {
-    Audio.playUiTap();
-    codexTab = nextTab;
-    openCodex();
-  });
+  renderCodexScreen(codexEls, codex, codexTab, (nextTab) => { Audio.playUiTap(); codexTab = nextTab; openCodex(); });
 }
 
 function startFreshRun(rawSeed) {
@@ -245,25 +249,24 @@ function setAscension(nextLevel) {
   renderTitleScreen(shellEls, activeRun, shellEls.seedInput.value, { ascension: prefs.ascension, meta, codex, muted: prefs.muted });
 }
 
-shellEls.btnRandomSeed.addEventListener('click', () => { Audio.unlockAudio(); Audio.playUiTap(); shellEls.seedInput.value = generateSeed(); });
+shellEls.btnRandomSeed.addEventListener('click', () => { tapAudio(); shellEls.seedInput.value = generateSeed(); });
 shellEls.btnAscPrev.addEventListener('click', () => { Audio.unlockAudio(); setAscension(prefs.ascension - 1); });
 shellEls.btnAscNext.addEventListener('click', () => { Audio.unlockAudio(); setAscension(prefs.ascension + 1); });
-shellEls.btnOpenCodex.addEventListener('click', () => { Audio.unlockAudio(); Audio.playUiTap(); openCodex(); });
+shellEls.btnOpenCodex.addEventListener('click', () => { tapAudio(); openCodex(); });
 codexEls.btnClose.addEventListener('click', () => { Audio.playUiTap(); openTitle(); });
-shellEls.btnNewRun.addEventListener('click', () => { Audio.unlockAudio(); Audio.playUiTap(); startFreshRun(shellEls.seedInput.value); });
-shellEls.btnResumeRun.addEventListener('click', () => { Audio.unlockAudio(); Audio.playUiTap(); routeActiveRun(); });
+shellEls.btnNewRun.addEventListener('click', () => { tapAudio(); startFreshRun(shellEls.seedInput.value); });
+shellEls.btnResumeRun.addEventListener('click', () => { tapAudio(); routeActiveRun(); });
 
 shellEls.btnToggleMute.addEventListener('click', () => {
   prefs = { ...prefs, muted: !prefs.muted };
   Audio.setMuted(prefs.muted);
   Store.savePrefs(prefs);
-  if (!prefs.muted) { Audio.unlockAudio(); Audio.playUiTap(); }
+  if (!prefs.muted) tapAudio();
   renderTitleScreen(shellEls, activeRun, shellEls.seedInput.value, { ascension: prefs.ascension, meta, codex, muted: prefs.muted });
 });
 
 shellEls.btnShareSeed.addEventListener('click', async () => {
-  Audio.unlockAudio();
-  Audio.playUiTap();
+  tapAudio();
   const seed = sanitizeSeed(shellEls.seedInput.value) || generateSeed();
   shellEls.seedInput.value = seed;
   const res = await copyChallengeLink(seed, prefs.ascension);
@@ -294,3 +297,6 @@ mapEls.btnAbandon.addEventListener('click', () => { Audio.playUiTap(); Store.cle
 
 initPwa((msg) => showPwaNotice(shellEls, msg));
 openTitle(urlParams.seed ? `챌린지 시드 로드됨: ${urlParams.seed}${urlParams.ascension !== null ? ` (A${urlParams.ascension})` : ''}` : '');
+if (shouldShowOnboarding(prefs, activeRun, codex)) {
+  onboardingController.open(0);
+}

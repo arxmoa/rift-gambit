@@ -16,6 +16,7 @@
   <link rel="stylesheet" href="./styles/map.css">
   <link rel="stylesheet" href="./styles/codex.css">
   <link rel="stylesheet" href="./styles/guide.css">
+  <link rel="stylesheet" href="./styles/onboarding.css">
 </head>
 <body>
   <main id="app-shell" class="app-shell">
@@ -86,17 +87,13 @@
       <div id="chassis-tabs" class="chassis-tabs"></div>
       <div id="origin-chassis-desc" class="chassis-desc-box"></div>
       <div id="origin-stats" class="origin-stats"></div>
-
       <h2 class="section-title">확률 생성 특성 &amp; 결함</h2>
       <div id="origin-traits" class="trait-list"></div>
-
       <div class="reroll-bar">
         <button id="btn-reroll-origin" class="btn btn-compact" type="button">재추첨 (1/1)</button>
       </div>
-
       <h2 class="section-title">네오우식 시작 거래 (3택 1)</h2>
       <div id="pact-list" class="pact-list"></div>
-
       <div class="stack-actions" style="margin-top: 14px;">
         <button id="btn-confirm-origin" class="btn btn-primary" type="button">출격 확정 → 섹터 1 진입</button>
         <button id="btn-origin-back" class="btn" type="button">타이틀로 돌아가기</button>
@@ -115,22 +112,10 @@
       <div id="map-sector-theme" class="sector-theme-bar"></div>
 
       <div class="map-vitals-grid">
-        <div class="stat-card">
-          <span class="stat-k">HP</span>
-          <strong id="map-hp" class="stat-v">60/60</strong>
-        </div>
-        <div class="stat-card">
-          <span class="stat-k">CREDITS</span>
-          <strong id="map-credits" class="stat-v">80 CR</strong>
-        </div>
-        <div class="stat-card">
-          <span class="stat-k">LUCK</span>
-          <strong id="map-luck" class="stat-v">0</strong>
-        </div>
-        <div class="stat-card">
-          <span class="stat-k">DECK</span>
-          <strong id="map-deck-count" class="stat-v">8장</strong>
-        </div>
+        <div class="stat-card"><span class="stat-k">HP</span><strong id="map-hp" class="stat-v">60/60</strong></div>
+        <div class="stat-card"><span class="stat-k">CREDITS</span><strong id="map-credits" class="stat-v">80 CR</strong></div>
+        <div class="stat-card"><span class="stat-k">LUCK</span><strong id="map-luck" class="stat-v">0</strong></div>
+        <div class="stat-card"><span class="stat-k">DECK</span><strong id="map-deck-count" class="stat-v">8장</strong></div>
       </div>
 
       <div id="map-pilot-line" class="chassis-desc-box"></div>
@@ -150,12 +135,7 @@
       </div>
 
       <div class="map-legend">
-        <span>⚔ 전투</span>
-        <span>★ 엘리트</span>
-        <span>? 사건</span>
-        <span>$ 상점</span>
-        <span>+ 휴식</span>
-        <span>☠ 보스</span>
+        <span>⚔ 전투</span><span>★ 엘리트</span><span>? 사건</span><span>$ 상점</span><span>+ 휴식</span><span>☠ 보스</span>
       </div>
 
       <ul id="map-chronicle" class="chronicle-list"></ul>
@@ -232,7 +212,10 @@
           <div class="eyebrow">TACTICAL MANUAL // 용어 · 효과 · 조합 · 공략</div>
           <h2 class="guide-title">RIFT GAMBIT 전술 가이드</h2>
         </div>
-        <button id="btn-guide-close" class="btn btn-compact" type="button">닫기</button>
+        <div class="header-actions-inline">
+          <button id="btn-guide-onboarding" class="btn-guide-mini" type="button">3스텝 요약</button>
+          <button id="btn-guide-close" class="btn btn-compact" type="button">닫기</button>
+        </div>
       </div>
       <div class="guide-search-row">
         <input id="guide-search" class="guide-search" type="search" placeholder="용어·카드·유물·보스·엔딩 검색 (예: 도탄, 표식, 볼트)" autocomplete="off">
@@ -241,6 +224,32 @@
       <div id="guide-count" class="guide-count"></div>
       <div id="guide-list" class="guide-list"></div>
       <button id="btn-guide-done" class="btn btn-primary" type="button">게임으로 돌아가기</button>
+    </section>
+  </div>
+
+  <div id="onboarding-modal" class="onboarding-modal" role="dialog" aria-modal="true" aria-label="3스텝 퀵 온보딩" hidden>
+    <div id="onboarding-backdrop" class="onboarding-backdrop"></div>
+    <section class="onboarding-sheet">
+      <div class="ob-top-row">
+        <span id="onboarding-step-pill" class="ob-step-pill">STEP 1/3 · 기본 조작</span>
+        <div id="onboarding-dots" class="ob-dots"></div>
+      </div>
+      <h2 id="onboarding-title" class="ob-title">카드를 고르고 드래그로 발사하세요</h2>
+      <p id="onboarding-lead" class="ob-lead"></p>
+      <div id="onboarding-visual" class="ob-visual"></div>
+      <ul id="onboarding-points" class="ob-points"></ul>
+      <div id="onboarding-quick-opts" class="ob-quick-opts" hidden></div>
+      <div class="ob-footer-row">
+        <label class="ob-checkbox-label">
+          <input id="onboarding-dont-show" type="checkbox" checked>
+          <span>다시 보지 않기</span>
+        </label>
+        <button id="btn-onboarding-skip" class="ob-skip-btn" type="button">건너뛰기</button>
+      </div>
+      <div class="ob-nav-row">
+        <button id="btn-onboarding-prev" class="btn" type="button" hidden>← 이전</button>
+        <button id="btn-onboarding-next" class="btn btn-primary" type="button">다음 단계 →</button>
+      </div>
     </section>
   </div>
 
