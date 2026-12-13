@@ -2,7 +2,7 @@ import { HOOK_EVENTS, runHook } from '../core/hooks.js';
 import { getEnemyArchetype } from '../data/enemies.js';
 import { grantVoltPerfectEnergy } from './card-actions.js';
 import { TURN_DRAW_COUNT, discardHand, drawCards, pickFirstActionCardUid } from './deck.js';
-import { addBeam, addPopup, addRing, logBattle, queueSound } from './fx.js';
+import { addBeam, addPopup, addRing, logBattle, queueSound, triggerDamageVignette } from './fx.js';
 import { ARENA, clamp } from './physics.js';
 import { formatIntentLabel } from './tooltips.js';
 
@@ -129,6 +129,7 @@ function executeSingleEnemyIntent(state, e, ctx) {
     p.hp = Math.max(0, p.hp - dmg);
     p.hitFlash = 0.25;
     state.fx.shake = Math.max(state.fx.shake, 10);
+    triggerDamageVignette(state, dmg >= 10 ? 0.95 : 0.7);
     addPopup(state, p.x, p.y - 18, `-${dmg}`, '#fb7185', 14);
     if (ctx.playPerStepSfx) queueSound(state, 'player-hit');
     if (k === 'drain') {

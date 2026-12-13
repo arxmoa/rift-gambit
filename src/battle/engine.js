@@ -7,7 +7,7 @@ import {
   planEnemyIntents,
   stepEnemyTurnSequence,
 } from './enemy-turn.js';
-import { addPopup, addRing, logBattle, queueSound, tickFx } from './fx.js';
+import { addAfterimage, addPopup, addRing, logBattle, queueSound, tickFx } from './fx.js';
 import { PHYSICS, clamp, stepKineticPhysics } from './physics.js';
 import { PHYSICS_HOOKS, applyBattleOutcomeToRun, finalizeActiveAction } from './resolver.js';
 import { createBattleState } from './setup.js';
@@ -101,9 +101,11 @@ export function launchSlingshotDash(state, dirX, dirY, power, explicitCardUid = 
   p.vy = (dirY / len) * speed;
   p.angle = Math.atan2(p.vy, p.vx);
   p.dashTimer = PHYSICS.dashDurationBase + clamp(power, 0, 1) * PHYSICS.dashDurationScale;
+  p.afterimageTimer = 0;
   p.bounceCount = 0;
   p.dashHitIds.clear();
   p.trail = [{ x: p.x, y: p.y }];
+  addAfterimage(state, p.x, p.y, p.angle, state.chassisId);
   state.activeAction = activeAction;
   state.phase = BATTLE_PHASES.ANIMATING;
   addRing(state, p.x, p.y, 32, '#22d3ee', 2);
@@ -190,6 +192,14 @@ export function stepBattle(state, rawDt) {
   const moving = stepKineticPhysics(state, simDt, PHYSICS_HOOKS);
   state.player.trail.push({ x: state.player.x, y: state.player.y });
   if (state.player.trail.length > 16) state.player.trail.shift();
+
+  if (state.player.dashTimer > 0) {
+    state.player.afterimageTimer = (state.player.afterimageTimer || 0) + simDt;
+    if (state.player.afterimageTimer >= 0.036) {
+      state.player.afterimageTimer = 0;
+      addAfterimage(state, state.player.x, state.player.y, state.player.angle, state.chassisId);
+    }
+  }
 
   if (state.enemies.every((e) => e.hp <= 0)) {
     state.timing = null;

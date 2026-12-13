@@ -1,9 +1,10 @@
+import { drawSectorBackdrop } from './backdrop.js';
 import { computeAimShotPreview } from './card-actions.js';
 import { drawEnemyShip } from './enemy-ships.js';
 import { getSelectedCardDef } from './engine.js';
-import { drawBattleFx, drawHazards, drawTimingPrompt } from './fx-renderer.js';
+import { drawBattleFx, drawDamageVignette, drawHazards, drawTimingPrompt } from './fx-renderer.js';
 import { ARENA, PHYSICS, clamp, computeTrajectoryPreview, distToSegmentSq } from './physics.js';
-import { drawPlayerShip, drawStarfield } from './ships.js';
+import { drawPlayerAfterimages, drawPlayerShip } from './ships.js';
 
 export function computeKnockbackPreview(state, preview, card) {
   const out = [];
@@ -203,7 +204,7 @@ export function renderBattleCanvas(ctx, state, aim, timeSec) {
   if (state.fx.shake > 0.3) {
     ctx.translate((Math.random() - 0.5) * state.fx.shake, (Math.random() - 0.5) * state.fx.shake);
   }
-  drawStarfield(ctx, state, timeSec);
+  drawSectorBackdrop(ctx, state, timeSec);
   drawEnemyTelegraphs(ctx, state);
   if (aim.active && aim.power >= PHYSICS.minPower && state.phase === 'PLAYER_TURN') {
     drawAimPreview(ctx, state, aim, timeSec);
@@ -212,8 +213,10 @@ export function renderBattleCanvas(ctx, state, aim, timeSec) {
   for (const e of state.enemies) {
     drawEnemyShip(ctx, e, state.player, timeSec);
   }
+  drawPlayerAfterimages(ctx, state.fx.afterimages);
   drawPlayerShip(ctx, state.player, state.chassisId, timeSec);
   drawBattleFx(ctx, state.fx);
+  drawDamageVignette(ctx, state.fx);
   drawTimingPrompt(ctx, state.timing);
   ctx.restore();
 }

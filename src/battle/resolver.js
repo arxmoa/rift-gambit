@@ -2,7 +2,7 @@ import { HOOK_EVENTS, runHook } from '../core/hooks.js';
 import { PHASES, addChronicleEntry, transitionPhase } from '../core/run-state.js';
 import { getCardById } from '../data/cards.js';
 import { drawCards } from './deck.js';
-import { addParticles, addPopup, addRing, addSlash, logBattle, queueSound } from './fx.js';
+import { addDebris, addParticles, addPopup, addRing, addSlash, logBattle, queueSound } from './fx.js';
 import { ARENA, PHYSICS, clamp } from './physics.js';
 import { createTimingPrompt } from './timing.js';
 
@@ -22,13 +22,18 @@ export function dealDamageToEnemy(state, enemy, rawAmount, tag = '', opts = {}) 
   state.metrics.totalDamageDealt += dmg;
 
   const label = tag ? `${tag} -${dmg}` : `-${dmg}`;
-  addPopup(state, enemy.x, enemy.y - enemy.radius - 6, label, enemy.color, tag ? 13 : 12);
+  const popSize = opts.popupSize || (tag ? 13 : 12);
+  const popColor = opts.popupColor || enemy.color;
+  addPopup(state, enemy.x, enemy.y - enemy.radius - 6, label, popColor, popSize);
   addParticles(state, enemy.x, enemy.y, enemy.color, enemy.hp <= 0 ? 16 : 8);
 
   if (enemy.hp <= 0) {
-    addRing(state, enemy.x, enemy.y, 52, enemy.color, 3);
-    state.fx.hitstop = Math.max(state.fx.hitstop, 0.065);
-    state.fx.shake = Math.max(state.fx.shake, 9);
+    const isBoss = enemy.tier === 'boss';
+    addDebris(state, enemy.x, enemy.y, enemy.color, isBoss ? 16 : 9, isBoss ? 1.35 : 1);
+    addRing(state, enemy.x, enemy.y, isBoss ? 86 : 52, enemy.color, isBoss ? 4.2 : 3);
+    addRing(state, enemy.x, enemy.y, isBoss ? 54 : 32, '#f8fafc', 2.2);
+    state.fx.hitstop = Math.max(state.fx.hitstop, isBoss ? 0.095 : 0.065);
+    state.fx.shake = Math.max(state.fx.shake, isBoss ? 14 : 9);
     logBattle(state, `${enemy.name} 격파!`);
   }
   return dmg;
@@ -83,8 +88,11 @@ export const PHYSICS_HOOKS = Object.freeze({
     if (p.bounceCount > 0 && act.bankedDamageBonus) dmg += act.bankedDamageBonus;
 
     if (p.bounceCount > 0) state.metrics.bankShots += 1;
-    dealDamageToEnemy(state, enemy, dmg, p.bounceCount > 0 ? '도탄!' : '', {
+    const tag = p.bounceCount >= 2 ? `${p.bounceCount}도탄!` : p.bounceCount > 0 ? '도탄!' : '';
+    dealDamageToEnemy(state, enemy, dmg, tag, {
       ignoreShield: Boolean(act.ignoreShield),
+      popupSize: p.bounceCount >= 2 ? 15 : undefined,
+      popupColor: p.bounceCount >= 2 ? '#fde047' : undefined,
     });
     queueSound(state, 'hit');
 
@@ -138,6 +146,11 @@ export const PHYSICS_HOOKS = Object.freeze({
 
   onEnemyChainCollision(state, a, b) {
     state.metrics.chainHits += 1;
+    if (state.activeAction) {
+      state.activeAction.chainCount = (state.activeAction.chainCount || 0) + 1;
+    }
+    const chainN = state.activeAction?.chainCount || 1;
+    const tag = chainN >= 2 ? `${chainN}연쇄!` : '연쇄충돌';
     const bonus = state.turnFlags ? state.turnFlags.collisionDamageBonus : 0;
     const hookRes = runHook(
       HOOK_EVENTS.ON_COLLISION,
@@ -145,13 +158,14 @@ export const PHYSICS_HOOKS = Object.freeze({
       state.hookSources
     );
     const dmg = hookRes.payload.impactDamage;
-    dealDamageToEnemy(state, a, dmg, '연쇄충돌');
-    dealDamageToEnemy(state, b, dmg, '연쇄충돌');
+    const opts = chainN >= 2 ? { popupSize: 15, popupColor: '#fde047' } : {};
+    dealDamageToEnemy(state, a, dmg, tag, opts);
+    dealDamageToEnemy(state, b, dmg, tag, opts);
     addRing(state, (a.x + b.x) * 0.5, (a.y + b.y) * 0.5, 48, '#fbbf24', 3);
     state.fx.hitstop = Math.max(state.fx.hitstop, 0.055);
     state.fx.shake = Math.max(state.fx.shake, 8);
     queueSound(state, 'collision');
-    logBattle(state, `연쇄 충돌! ${a.name} ↔ ${b.name} (${dmg} 피해)`);
+    logBattle(state, `${tag} ${a.name} ↔ ${b.name} (${dmg} 피해)`);
     applyCollisionPlayerShield(state, hookRes.payload.shieldPlayer);
   },
 
@@ -214,7 +228,9 @@ export const PHYSICS_HOOKS = Object.freeze({
     if (hazard.type !== 'barrel') return;
     hazard.alive = false;
     state.metrics.barrelsDetonated += 1;
+    addDebris(state, hazard.x, hazard.y, '#fb923c', 10, 1.05);
     addRing(state, hazard.x, hazard.y, hazard.blastRadius, '#fb923c', 4.5);
+    addRing(state, hazard.x, hazard.y, hazard.blastRadius * 0.6, '#fef08a', 2.4);
     addParticles(state, hazard.x, hazard.y, '#fb923c', 22);
     state.fx.hitstop = Math.max(state.fx.hitstop, 0.075);
     state.fx.shake = Math.max(state.fx.shake, 12);
