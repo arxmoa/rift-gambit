@@ -123,7 +123,7 @@ export const EXTRA_RELICS = Object.freeze([
     rarity: 'rare',
     price: 165,
     priority: 58,
-    summary: '적 공격 피해 -3 (최소 1) · 1턴 드로우 -0',
+    summary: '적 공격으로 받는 체력 피해 -3 (최소 1)',
     hooks: {
       [HOOK_EVENTS.ON_DAMAGE_TAKEN](ctx) {
         if ((ctx.damage || 0) <= 1) return null;

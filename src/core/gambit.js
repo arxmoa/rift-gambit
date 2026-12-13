@@ -113,7 +113,7 @@ function applyEventEffect(run, effect, rng, now) {
   if (effect.addRelic) {
     const relic =
       effect.addRelic === 'random'
-        ? pickRandomRelic(rng, next.relics)
+        ? pickRandomRelic(rng, next.relics, null, { storyMode: Boolean(next.storyMode) })
         : getRelicById(effect.addRelic);
     if (relic && !next.relics.includes(relic.id)) {
       next.relics.push(relic.id);

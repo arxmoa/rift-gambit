@@ -20,16 +20,16 @@ Compact index of files, responsibilities, and coupled files for coding and audit
 | `src/core/narrative.js` | 3-Act story scene scheduler, choice resolver, chapter goals, Story Mode combat mods | `src/data/story-acts.js`, `src/ui/story-view.js`, `tests/narrative.test.mjs` |
 | `src/core/origin.js` | Pure Origin Roll generator, Ascension start penalties/curse, Neow pacts | `src/core/endgame.js`, `src/data/chassis.js`, `tests/origin.test.mjs` |
 | `src/core/map-gen.js` | Deterministic 7-row sector map generator & `ON_NODE_ENTER` hook dispatch | `src/core/run-state.js`, `src/ui/map-view.js`, `tests/map-loop.test.mjs` |
-| `src/core/rewards.js` | Battle reward 3-card draft, rest (Ascension-scaled), Endless boss loop | `src/core/endgame.js`, `src/data/cards.js`, `src/ui/node-view.js` |
-| `src/core/gambit.js` | 3-tier probability event resolver, A4 penalty, story flag triggers | `src/core/story.js`, `src/data/events.js`, `tests/gambit-shop.test.mjs` |
-| `src/core/shop.js` | Black market shop inventory & purchases (cards, relics, upgrades, purge) | `src/data/relics.js`, `src/data/curses.js`, `tests/gambit-shop.test.mjs` |
+| `src/core/rewards.js` | Battle reward 3-card draft (balanced in Story Mode), rest, Endless boss loop | `src/core/endgame.js`, `src/data/cards.js`, `src/ui/node-view.js` |
+| `src/core/gambit.js` | 3-tier probability event resolver, Story Mode core card/relic filtering, story flags | `src/core/story.js`, `src/data/events.js`, `tests/gambit-shop.test.mjs` |
+| `src/core/shop.js` | Black market shop inventory & purchases (Story Mode core card/relic/upgrade filtering) | `src/data/relics.js`, `src/data/curses.js`, `tests/gambit-shop.test.mjs` |
 | `src/core/story.js` | 3-axis Chronicle evaluator, story flag scheduler, 5-ending resolver | `src/data/story-chains.js`, `src/data/endings.js`, `tests/story-chains.test.mjs` |
 | `src/core/boss-mutation.js` | Alignment & story-flag boss mutation resolver | `src/battle/setup.js`, `src/ui/map-view.js`, `tests/sector-endings.test.mjs` |
 | `src/data/characters.js` | 8-character cast profiles (Kain/Sera/Bark, NOVA, Zero-Nine, Alpha/Beta/Omega) | `src/data/story-acts.js`, `src/ui/story-view.js`, `src/ui/origin-view.js` |
 | `src/data/story-acts.js` | 3-Act main scenario scripts (Prologue, Act 2/3 intros, Boss 1~3 confrontations & choices) | `src/core/narrative.js`, `tests/narrative.test.mjs` |
 | `src/data/story-epilogues.js` | 5 multi-ending dialogue theaters, defeat reflection, and live NOVA/Pilot map chatter | `src/core/narrative.js`, `src/ui/map-view.js` |
-| `src/data/cards*.js` | 52 plain-Korean declarative cards (`cards-base`, `cards-common`, `cards-chassis`, `cards`) | `src/battle/card-actions.js`, `tests/battle-tooltips.test.mjs` |
-| `src/data/relics*.js` | 30 hook-driven relics (`relics-base`, `relics-extra`, `relics`) | `src/core/hook-sources.js`, `src/core/shop.js`, `tests/endgame-pack.test.mjs` |
+| `src/data/cards*.js` | 52 plain-Korean declarative cards + Story Mode core pool & balanced 3-card draft | `src/battle/card-actions.js`, `tests/narrative.test.mjs` |
+| `src/data/relics*.js` | 30 hook-driven relics + Story Mode 20-relic intuitive core pool (`STORY_CORE_RELIC_IDS`) | `src/core/hook-sources.js`, `src/core/shop.js`, `tests/narrative.test.mjs` |
 | `src/data/curses.js` | 8 hook-driven curses with purge costs and penalty hooks | `src/core/hook-sources.js`, `src/core/shop.js` |
 | `src/data/chassis.js` | 3 playable chassis specs (Ronin, Volt, Aegis), variance bounds, starter decks | `src/core/origin.js`, `src/data/cards.js` |
 | `src/data/origin-pool.js` | Weighted quirks (10), flaws (6), and Neow-style starting pacts (6) | `src/core/origin.js`, `src/core/hook-sources.js` |

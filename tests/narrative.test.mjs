@@ -10,6 +10,7 @@ import {
 } from '../src/core/narrative.js';
 import { applyOriginSelection, rollOriginProfile } from '../src/core/origin.js';
 import { enterBattleReward, generateCardChoices } from '../src/core/rewards.js';
+import { createRng } from '../src/core/rng.js';
 import { PHASES, createInitialRun, transitionPhase, validateRunState } from '../src/core/run-state.js';
 import { buildShopInventory } from '../src/core/shop.js';
 import {
@@ -20,6 +21,14 @@ import {
 } from '../src/data/cards.js';
 import { CHARACTERS, getPilotCharacter } from '../src/data/characters.js';
 import { CHASSIS_LIST } from '../src/data/chassis.js';
+import {
+  RELIC_POOL,
+  STORY_CORE_RELIC_IDS,
+  getRelicById,
+  getRelicPool,
+  isStoryCoreRelic,
+  pickRandomRelic,
+} from '../src/data/relics.js';
 import { getMapChatter } from '../src/data/story-epilogues.js';
 
 function startRun(seed, chassisId, storyMode = true) {
@@ -133,7 +142,6 @@ test('Story Mode core card pool curates 15-16 intuitive cards per chassis with b
       assert.equal(storyPool.some((c) => c.id === badId), false, `${badId} should be excluded in story mode`);
     }
 
-    // Balanced 3-card draft guarantees >=1 attack, >=1 instant, and >=1 chassis-specific card
     for (let i = 0; i < 15; i += 1) {
       const picks = generateCardChoices(`RG-BAL-${i}`, `r:${ch.id}:${i}`, ch.id, 3, { storyMode: true });
       assert.equal(picks.length, 3);
@@ -146,7 +154,6 @@ test('Story Mode core card pool curates 15-16 intuitive cards per chassis with b
     }
   }
 
-  // Battle reward, Shop inventory, and Event addCard all stay inside story core pool
   const storyRun = startRun('RG-STPOOL-01', 'volt', true);
   const inBattle = transitionPhase(storyRun, PHASES.BATTLE, '보상 풀 검증');
   const battle = createBattleState(inBattle);
@@ -171,4 +178,68 @@ test('Story Mode core card pool curates 15-16 intuitive cards per chassis with b
   const addedCardId = afterEvent.deck[afterEvent.deck.length - 1];
   assert.equal(isStoryCoreCard(addedCardId), true);
   assert.equal(getCardById(addedCardId).rarity, 'rare');
+});
+
+test('Story Mode core relic pool curates 20 intuitive relics excluding recoil, timing, turn-modulo, and node-conditional relics', () => {
+  const excludedRelics = [
+    'rift-heart',
+    'glass-amplifier',
+    'loaded-die',
+    'chrono-diode',
+    'perfect-metronome',
+    'clockwork-pendulum',
+    'turbo-capacitor',
+    'merchant-sigil',
+    'bounty-transponder',
+    'vanguard-emblem',
+  ];
+
+  for (const id of STORY_CORE_RELIC_IDS) {
+    assert.ok(getRelicById(id), `STORY_CORE_RELIC_IDS contains unknown relic ${id}`);
+  }
+
+  const storyRelics = getRelicPool({ storyMode: true });
+  const fullRelics = getRelicPool({ storyMode: false });
+
+  assert.equal(storyRelics.length, 20);
+  assert.equal(fullRelics.length, RELIC_POOL.length);
+  assert.ok(storyRelics.filter((r) => r.rarity === 'common').length >= 5);
+  assert.ok(storyRelics.filter((r) => r.rarity === 'uncommon').length >= 4);
+  assert.ok(storyRelics.filter((r) => r.rarity === 'rare').length >= 6);
+
+  for (const badId of excludedRelics) {
+    assert.equal(isStoryCoreRelic(badId), false, `${badId} must be excluded from story core relics`);
+    assert.equal(storyRelics.some((r) => r.id === badId), false);
+  }
+
+  // pickRandomRelic respects storyMode filter across repeated rolls
+  const rng = createRng('RG-STREL-RNG', 'relic-roll');
+  for (let i = 0; i < 40; i += 1) {
+    const picked = pickRandomRelic(rng, [], null, { storyMode: true });
+    assert.ok(picked && isStoryCoreRelic(picked.id));
+  }
+
+  // Story Mode shop inventory and random event relic rewards only surface Story Core relics
+  const storyRun = startRun('RG-STREL-01', 'aegis', true);
+  for (let s = 1; s <= 3; s += 1) {
+    for (let f = 1; f <= 6; f += 1) {
+      const inv = buildShopInventory({ ...storyRun, sector: s, floor: f, relics: [] });
+      assert.equal(inv.relics.length, 2);
+      assert.ok(inv.relics.every((item) => isStoryCoreRelic(item.relicId)));
+    }
+  }
+
+  const relicEvent = {
+    id: 'test-relic-grant',
+    title: '유물 상자',
+    prompt: '테스트',
+    choices: [{ id: 'open', label: '개봉', kind: 'safe', desc: '랜덤 유물 획득', effect: { addRelic: 'random' } }],
+  };
+  for (let i = 0; i < 20; i += 1) {
+    const base = startRun(`RG-EVREL-${i}`, 'ronin', true);
+    const inEvent = transitionPhase({ ...base, relics: [] }, PHASES.EVENT, '유물 사건');
+    const { run: after } = resolveEventChoice(inEvent, relicEvent, 'open');
+    assert.equal(after.relics.length, 1);
+    assert.equal(isStoryCoreRelic(after.relics[0]), true);
+  }
 });

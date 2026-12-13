@@ -56,8 +56,8 @@ export function renderTitleScreen(els, savedRun, seedValue, options = {}) {
   els.btnModeStory.classList.toggle('is-active', storyMode);
   els.btnModeTactical.classList.toggle('is-active', !storyMode);
   els.modeHint.textContent = storyMode
-    ? '스토리 모드: 3막 메인 시나리오 · 직관적인 핵심 카드 풀 · 타이밍 부담 없음 · 적 체력 완화 & 자동 방어 +3'
-    : '전술 모드: 3막 메인 시나리오 + 전체 52장 카드 풀 · 원탭 타이밍 & 승천(A0~A5) 전략 밸런스';
+    ? '스토리 모드: 3막 메인 시나리오 · 직관적인 핵심 카드/유물 풀 · 타이밍 부담 없음 · 적 체력 완화 & 자동 방어 +3'
+    : '전술 모드: 3막 메인 시나리오 + 전체 52장 카드/30종 유물 · 원탭 타이밍 & 승천(A0~A5) 전략 밸런스';
   els.btnNewRun.textContent = storyMode ? '📖 새 이야기 시작하기' : '⚔ 전술 런 출격하기';
 
   const asc = getAscensionProfile(ascension);

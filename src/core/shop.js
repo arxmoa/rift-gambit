@@ -1,6 +1,6 @@
 import { getCardById, getRewardCardPool } from '../data/cards.js';
 import { getCurseById } from '../data/curses.js';
-import { RELIC_POOL, getRelicById } from '../data/relics.js';
+import { getRelicById, getRelicPool } from '../data/relics.js';
 import { MIN_DECK_SIZE } from './rewards.js';
 import { createRng } from './rng.js';
 import { addChronicleEntry } from './run-state.js';
@@ -33,7 +33,7 @@ export function buildShopInventory(run) {
     .map((c) => ({ cardId: c.id, price: cardPrice(c) }));
 
   const ownedRelics = new Set(run.relics || []);
-  const relicCandidates = RELIC_POOL.filter((r) => !ownedRelics.has(r.id));
+  const relicCandidates = getRelicPool({ storyMode }).filter((r) => !ownedRelics.has(r.id));
   const relics = rng
     .shuffle(relicCandidates)
     .slice(0, 2)
