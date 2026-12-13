@@ -12,6 +12,7 @@ const DEFAULT_PREFS = Object.freeze({
   timingAssist: true,
   aimMode: 'pull',
   ascension: 0,
+  onboardingSeen: false,
 });
 
 const DEFAULT_META = Object.freeze({
@@ -74,6 +75,7 @@ export function loadPrefs() {
       timingAssist: parsed.timingAssist !== false,
       aimMode: parsed.aimMode === 'push' ? 'push' : 'pull',
       ascension: clampAscension(parsed.ascension || 0),
+      onboardingSeen: Boolean(parsed.onboardingSeen),
     };
   } catch {
     return { ...DEFAULT_PREFS };

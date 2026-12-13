@@ -200,6 +200,15 @@ export function createBattleController(els, options) {
     if (typeof options.onComplete === 'function') options.onComplete(finishedState);
   });
 
+  function syncPrefs(next = {}) {
+    if (next.aimMode === 'pull' || next.aimMode === 'push') aimMode = next.aimMode;
+    if (typeof next.timingAssist === 'boolean') {
+      timingAssist = next.timingAssist;
+      if (state) state.timingAssist = timingAssist;
+    }
+    if (state) syncHud();
+  }
+
   function start(battleState) {
     stop();
     state = battleState;
@@ -220,5 +229,5 @@ export function createBattleController(els, options) {
     els.screen.hidden = true;
   }
 
-  return { start, stop };
+  return { start, stop, syncPrefs };
 }
