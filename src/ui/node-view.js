@@ -44,7 +44,9 @@ export function renderRewardView(els, run, handlers) {
   els.screen.hidden = false;
   els.eyebrow.textContent = reward.isBossVictory ? 'SECTOR BOSS CLEARED' : 'BATTLE REWARD';
   els.title.textContent = reward.isBossVictory ? '보스 격파 전리품' : '전술 카드 보상 (3택 1)';
-  els.subtitle.textContent = `${reward.encounterName} · +${reward.credits} CR 획득 · ${reward.turns}턴 · 타이밍 ${reward.perfectTimings}회`;
+  els.subtitle.textContent = run.storyMode
+    ? `${reward.encounterName} · +${reward.credits} CR 획득 · ${reward.turns}턴 · 핵심 카드 3택`
+    : `${reward.encounterName} · +${reward.credits} CR 획득 · ${reward.turns}턴 · 타이밍 ${reward.perfectTimings}회`;
 
   els.body.innerHTML = '';
   for (const cardId of reward.cardChoices) {
@@ -57,7 +59,7 @@ export function renderRewardView(els, run, handlers) {
         name: card.name,
         tag: `${card.cost} AP · ${tip.badge}`,
         desc: card.desc,
-        perfect: card.perfectDesc || '',
+        perfect: run.storyMode ? '' : card.perfectDesc || '',
         tooltip: tip.titleAttr,
         tone,
         onClick: () => handlers.onPickCard(card.id),

@@ -1,4 +1,4 @@
-import { getCardById, getRewardCardPool } from '../data/cards.js';
+import { getCardById, getRewardCardPool, pickBalancedStoryChoices } from '../data/cards.js';
 import { getFlawById, getQuirkById } from '../data/origin-pool.js';
 import { getAscensionProfile } from './endgame.js';
 import { HOOK_EVENTS, runHook } from './hooks.js';
@@ -10,9 +10,13 @@ import { PHASES, addChronicleEntry, adjustAlignment, transitionPhase } from './r
 export const SKIP_REWARD_CREDITS = 15;
 export const MIN_DECK_SIZE = 4;
 
-export function generateCardChoices(seed, streamKey, chassisId, count = 3) {
-  const pool = getRewardCardPool(chassisId);
+export function generateCardChoices(seed, streamKey, chassisId, count = 3, options = {}) {
+  const storyMode = Boolean(options && options.storyMode);
+  const pool = getRewardCardPool(chassisId, { storyMode });
   const rng = createRng(seed, streamKey);
+  if (storyMode) {
+    return pickBalancedStoryChoices(pool, rng, count, chassisId).map((c) => c.id);
+  }
   return rng
     .shuffle(pool)
     .slice(0, Math.min(count, pool.length))
@@ -52,7 +56,8 @@ export function enterBattleReward(run, battle, now = new Date().toISOString()) {
     run.seed,
     `reward:s${run.sector}:f${run.floor}:${battle.encounterId}`,
     run.pilot.chassisId,
-    3
+    3,
+    { storyMode: Boolean(run.storyMode) }
   );
 
   next = {
@@ -199,7 +204,13 @@ export function resolveQuickEvent(run, mode, now = new Date().toISOString()) {
   const pct = Math.round(hooked.payload.successChance * 100);
 
   if (ok) {
-    const bonusCard = generateCardChoices(run.seed, `event-card:s${run.sector}:f${run.floor}`, run.pilot.chassisId, 1)[0];
+    const bonusCard = generateCardChoices(
+      run.seed,
+      `event-card:s${run.sector}:f${run.floor}`,
+      run.pilot.chassisId,
+      1,
+      { storyMode: Boolean(run.storyMode) }
+    )[0];
     const card = getCardById(bonusCard);
     let next = {
       ...run,

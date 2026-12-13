@@ -142,7 +142,9 @@ function applyEventEffect(run, effect, rng, now) {
   }
 
   if (effect.addCard) {
-    const pool = getRewardCardPool(next.pilot.chassisId);
+    const pool = getRewardCardPool(next.pilot.chassisId, {
+      storyMode: Boolean(next.storyMode),
+    });
     const filtered = effect.addCard === 'rare' ? pool.filter((c) => c.rarity === 'rare') : pool;
     const chosen = filtered.length > 0 ? rng.pick(filtered) : pool[0];
     if (chosen) {

@@ -1,170 +1,166 @@
-import { getCardById } from '../data/cards.js';
+import { getCardById, getRewardCardPool } from '../data/cards.js';
 import { getCurseById } from '../data/curses.js';
-import { getRelicById, pickRandomRelic } from '../data/relics.js';
-import { MIN_DECK_SIZE, generateCardChoices } from './rewards.js';
+import { RELIC_POOL, getRelicById } from '../data/relics.js';
+import { MIN_DECK_SIZE } from './rewards.js';
 import { createRng } from './rng.js';
-import { PHASES, addChronicleEntry } from './run-state.js';
+import { addChronicleEntry } from './run-state.js';
 
-export const SHOP_HEAL_COST = 35;
+export const SHOP_DECK_PURGE_PRICE = 50;
+export const SHOP_HEAL_PRICE = 35;
 export const SHOP_HEAL_AMOUNT = 18;
-export const SHOP_DECK_PURGE_COST = 60;
 
-const FIELD_UPGRADES = Object.freeze([
-  {
-    id: 'upg-dash',
-    name: '추진 노즐 튜닝',
-    price: 65,
-    desc: '기본 돌진 피해 +1 (영구)',
-    apply(pilot) {
-      return { ...pilot, baseDashDamage: (pilot.baseDashDamage || 10) + 1 };
-    },
-  },
-  {
-    id: 'upg-timing',
-    name: '시공 예측 프로세서',
-    price: 55,
-    desc: '원탭 Perfect 타이밍 창 +20ms (영구)',
-    apply(pilot) {
-      return { ...pilot, perfectWindowMs: Math.min(320, (pilot.perfectWindowMs || 180) + 20) };
-    },
-  },
-  {
-    id: 'upg-luck',
-    name: '확률 편향 디코더',
-    price: 60,
-    desc: '행운(Luck) +4 (영구)',
-    apply(pilot) {
-      return { ...pilot, luck: Math.min(30, (pilot.luck || 0) + 4) };
-    },
-  },
+export const SHOP_UPGRADES = Object.freeze([
+  { id: 'upg-dash', name: '추진 코어 튜닝', price: 85, desc: '기본 돌진 피해 +2 (영구)', field: 'baseDashDamage', delta: 2 },
+  { id: 'upg-bounce', name: '반발 안정기 장착', price: 95, desc: '최대 벽 도탄 +1회 (영구)', field: 'maxBounces', delta: 1 },
+  { id: 'upg-luck', name: '확률 교정 모듈', price: 80, desc: '행운(Luck) +4 (영구)', field: 'luck', delta: 4 },
+  { id: 'upg-timing', name: '시공 예측 프로세서', price: 75, desc: 'Perfect 타이밍 창 +20ms (영구)', field: 'perfectWindowMs', delta: 20 },
 ]);
+
+export function cardPrice(card) {
+  if (!card) return 60;
+  if (card.rarity === 'rare') return 90;
+  if (card.rarity === 'uncommon') return 68;
+  return 50;
+}
 
 export function buildShopInventory(run) {
   const rng = createRng(run.seed, `shop-inv:s${run.sector}:f${run.floor}`);
-  const cardIds = generateCardChoices(
-    run.seed,
-    `shop:s${run.sector}:f${run.floor}`,
-    run.pilot.chassisId,
-    3
-  );
-  const priceByRarity = { common: 45, uncommon: 65, rare: 90, starter: 40 };
-  const cards = cardIds.map((cardId) => {
-    const card = getCardById(cardId);
-    return { cardId, price: priceByRarity[card?.rarity] || 50 };
-  });
+  const storyMode = Boolean(run.storyMode);
+  const cardPool = getRewardCardPool(run.pilot.chassisId, { storyMode });
+  const cards = rng
+    .shuffle(cardPool)
+    .slice(0, 3)
+    .map((c) => ({ cardId: c.id, price: cardPrice(c) }));
 
-  const relics = [];
-  const pickedIds = [...(run.relics || [])];
-  for (let i = 0; i < 2; i += 1) {
-    const relic = pickRandomRelic(rng, pickedIds);
-    if (!relic) break;
-    pickedIds.push(relic.id);
-    relics.push({ relicId: relic.id, price: relic.price });
-  }
+  const ownedRelics = new Set(run.relics || []);
+  const relicCandidates = RELIC_POOL.filter((r) => !ownedRelics.has(r.id));
+  const relics = rng
+    .shuffle(relicCandidates)
+    .slice(0, 2)
+    .map((r) => ({ relicId: r.id, price: r.price }));
 
-  const upgrade = rng.pick(FIELD_UPGRADES);
+  const upgradePool = storyMode
+    ? SHOP_UPGRADES.filter((u) => u.id !== 'upg-timing')
+    : SHOP_UPGRADES;
+  const upgrade = rng.pick(upgradePool);
 
   return {
     cards,
     relics,
     upgrade,
-    heal: { price: SHOP_HEAL_COST, amount: SHOP_HEAL_AMOUNT },
-    deckPurgePrice: SHOP_DECK_PURGE_COST,
+    heal: { price: SHOP_HEAL_PRICE, amount: SHOP_HEAL_AMOUNT },
+    deckPurgePrice: SHOP_DECK_PURGE_PRICE,
   };
 }
 
 export function purchaseShopItem(run, action, now = new Date().toISOString()) {
-  if (run.phase !== PHASES.SHOP) {
-    throw new Error(`Cannot purchase outside SHOP phase (current: ${run.phase})`);
-  }
+  const cr = run.economy.credits;
 
   if (action.kind === 'card') {
-    if (run.economy.credits < action.price) return { run, ok: false };
     const card = getCardById(action.cardId);
+    const price = action.price || cardPrice(card);
+    if (!card || cr < price) return { ok: false, run, message: '크레딧 부족' };
     let next = {
       ...run,
-      deck: [...run.deck, action.cardId],
-      economy: { ...run.economy, credits: run.economy.credits - action.price },
+      economy: { ...run.economy, credits: cr - price },
+      deck: [...run.deck, card.id],
     };
-    next = addChronicleEntry(next, `상점 카드 [${card ? card.name : action.cardId}] 구매 (-${action.price} CR)`, 'SHOP', now);
-    return { run: next, ok: true };
+    next = addChronicleEntry(next, `상점 구매: 카드 [${card.name}] (-${price} CR)`, 'SHOP', now);
+    return { ok: true, run: next, message: `[${card.name}] 획득` };
   }
 
   if (action.kind === 'relic') {
     const relic = getRelicById(action.relicId);
-    if (!relic || run.relics.includes(relic.id) || run.economy.credits < action.price) {
-      return { run, ok: false };
+    const price = action.price || (relic ? relic.price : 120);
+    if (!relic || cr < price || run.relics.includes(relic.id)) {
+      return { ok: false, run, message: '구매 불가' };
     }
     let next = {
       ...run,
+      economy: { ...run.economy, credits: cr - price },
       relics: [...run.relics, relic.id],
-      economy: { ...run.economy, credits: run.economy.credits - action.price },
     };
-    next = addChronicleEntry(next, `상점 유물 [${relic.name}] 구매 (-${action.price} CR)`, 'SHOP', now);
-    return { run: next, ok: true };
+    next = addChronicleEntry(next, `상점 구매: 유물 [${relic.name}] (-${price} CR)`, 'SHOP', now);
+    return { ok: true, run: next, message: `유물 [${relic.name}] 장착` };
   }
 
   if (action.kind === 'upgrade') {
-    const upg = FIELD_UPGRADES.find((u) => u.id === action.upgradeId);
-    if (!upg || run.economy.credits < upg.price) return { run, ok: false };
+    const upg = SHOP_UPGRADES.find((u) => u.id === action.upgradeId);
+    if (!upg || cr < upg.price) return { ok: false, run, message: '크레딧 부족' };
+    const nextVal = (run.pilot[upg.field] || 0) + upg.delta;
+    const clampedVal =
+      upg.field === 'luck'
+        ? Math.min(30, nextVal)
+        : upg.field === 'perfectWindowMs'
+          ? Math.min(320, nextVal)
+          : nextVal;
     let next = {
       ...run,
-      pilot: upg.apply(run.pilot),
-      economy: { ...run.economy, credits: run.economy.credits - upg.price },
+      economy: { ...run.economy, credits: cr - upg.price },
+      pilot: { ...run.pilot, [upg.field]: clampedVal },
     };
-    next = addChronicleEntry(next, `상점 기체 강화 [${upg.name}] 적용 (-${upg.price} CR)`, 'SHOP', now);
-    return { run: next, ok: true };
+    next = addChronicleEntry(next, `상점 강화: [${upg.name}] (-${upg.price} CR)`, 'SHOP', now);
+    return { ok: true, run: next, message: `[${upg.name}] 완료` };
   }
 
   if (action.kind === 'heal') {
-    if (run.economy.credits < SHOP_HEAL_COST || run.pilot.hp >= run.pilot.maxHp) {
-      return { run, ok: false };
+    if (cr < SHOP_HEAL_PRICE || run.pilot.hp >= run.pilot.maxHp) {
+      return { ok: false, run, message: '회복 불가' };
     }
     const nextHp = Math.min(run.pilot.maxHp, run.pilot.hp + SHOP_HEAL_AMOUNT);
     let next = {
       ...run,
+      economy: { ...run.economy, credits: cr - SHOP_HEAL_PRICE },
       pilot: { ...run.pilot, hp: nextHp },
-      economy: { ...run.economy, credits: run.economy.credits - SHOP_HEAL_COST },
     };
-    next = addChronicleEntry(next, `상점 긴급 수복 (-${SHOP_HEAL_COST} CR, HP ${nextHp}/${run.pilot.maxHp})`, 'SHOP', now);
-    return { run: next, ok: true };
+    next = addChronicleEntry(
+      next,
+      `상점 긴급 수복: HP +${nextHp - run.pilot.hp} (-${SHOP_HEAL_PRICE} CR)`,
+      'SHOP',
+      now
+    );
+    return { ok: true, run: next, message: `HP +${nextHp - run.pilot.hp}` };
   }
 
   if (action.kind === 'purge-curse') {
     const curse = getCurseById(action.curseId);
-    if (!curse || !run.curses.includes(curse.id) || run.economy.credits < curse.purgeCost) {
-      return { run, ok: false };
+    if (!curse || !run.curses.includes(curse.id) || cr < curse.purgeCost) {
+      return { ok: false, run, message: '정화 불가' };
     }
     let next = {
       ...run,
+      economy: { ...run.economy, credits: cr - curse.purgeCost },
       curses: run.curses.filter((id) => id !== curse.id),
-      economy: { ...run.economy, credits: run.economy.credits - curse.purgeCost },
     };
-    next = addChronicleEntry(next, `상점 저주 정화 [${curse.name}] 제거 (-${curse.purgeCost} CR)`, 'SHOP', now);
-    return { run: next, ok: true };
+    next = addChronicleEntry(next, `저주 정화: [${curse.name}] (-${curse.purgeCost} CR)`, 'SHOP', now);
+    return { ok: true, run: next, message: `[${curse.name}] 제거` };
   }
 
   if (action.kind === 'purge-card') {
     const idx = Number(action.deckIndex);
     if (
-      run.economy.credits < SHOP_DECK_PURGE_COST ||
+      cr < SHOP_DECK_PURGE_PRICE ||
       run.deck.length <= MIN_DECK_SIZE ||
       !Number.isInteger(idx) ||
       idx < 0 ||
       idx >= run.deck.length
     ) {
-      return { run, ok: false };
+      return { ok: false, run, message: '제거 불가' };
     }
-    const removedId = run.deck[idx];
-    const card = getCardById(removedId);
+    const removed = getCardById(run.deck[idx]);
     let next = {
       ...run,
+      economy: { ...run.economy, credits: cr - SHOP_DECK_PURGE_PRICE },
       deck: run.deck.filter((_, i) => i !== idx),
-      economy: { ...run.economy, credits: run.economy.credits - SHOP_DECK_PURGE_COST },
     };
-    next = addChronicleEntry(next, `상점 덱 정제 [${card ? card.name : removedId}] 제거 (-${SHOP_DECK_PURGE_COST} CR)`, 'SHOP', now);
-    return { run: next, ok: true };
+    next = addChronicleEntry(
+      next,
+      `상점 덱 제거: [${removed ? removed.name : run.deck[idx]}] (-${SHOP_DECK_PURGE_PRICE} CR)`,
+      'SHOP',
+      now
+    );
+    return { ok: true, run: next, message: '카드 제거 완료' };
   }
 
-  return { run, ok: false };
+  return { ok: false, run, message: '알 수 없는 항목' };
 }
