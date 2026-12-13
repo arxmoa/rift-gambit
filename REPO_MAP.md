@@ -4,7 +4,7 @@ Compact index of files, responsibilities, and coupled files for coding and audit
 
 | Path | Responsibility | Read Together When Changing |
 |---|---|---|
-| `index.html` | App shell: Title, Codex, Origin, Map, Node, Battle + Guide modal overlay | `src/ui/*`, `scripts/verify.mjs` |
+| `index.html` | App shell: Title, Codex, Origin, Map, Node, Battle (+Intent/Tip bars), Guide modal | `src/ui/*`, `scripts/verify.mjs` |
 | `manifest.webmanifest` | PWA metadata and vector icon declaration | `assets/icon.svg`, `sw.js` |
 | `sw.js` | Offline cache lifecycle with timeout and normalized navigation fallback | `index.html`, `src/platform/pwa.js`, `scripts/verify.mjs` |
 | `assets/icon.svg` | Single source of truth vector app icon (`128x128`) | `manifest.webmanifest`, `index.html` |
@@ -23,7 +23,7 @@ Compact index of files, responsibilities, and coupled files for coding and audit
 | `src/core/shop.js` | Black market shop inventory & purchases (cards, relics, upgrades, purge) | `src/data/relics.js`, `src/data/curses.js`, `tests/gambit-shop.test.mjs` |
 | `src/core/story.js` | 3-axis Chronicle evaluator, story flag scheduler, 5-ending resolver | `src/data/story-chains.js`, `src/data/endings.js`, `tests/story-chains.test.mjs` |
 | `src/core/boss-mutation.js` | Alignment & story-flag boss mutation resolver | `src/battle/setup.js`, `src/ui/map-view.js`, `tests/sector-endings.test.mjs` |
-| `src/data/cards*.js` | 52 declarative cards (`cards-base`, `cards-common`, `cards-chassis`, `cards`) | `src/battle/card-actions.js`, `tests/endgame-pack.test.mjs` |
+| `src/data/cards*.js` | 52 plain-Korean declarative cards (`cards-base`, `cards-common`, `cards-chassis`, `cards`) | `src/battle/card-actions.js`, `tests/battle-tooltips.test.mjs` |
 | `src/data/relics*.js` | 30 hook-driven relics (`relics-base`, `relics-extra`, `relics`) | `src/core/hook-sources.js`, `src/core/shop.js`, `tests/endgame-pack.test.mjs` |
 | `src/data/curses.js` | 8 hook-driven curses with purge costs and penalty hooks | `src/core/hook-sources.js`, `src/core/shop.js` |
 | `src/data/chassis.js` | 3 playable chassis specs (Ronin, Volt, Aegis), variance bounds, starter decks | `src/core/origin.js`, `src/data/cards.js` |
@@ -34,8 +34,9 @@ Compact index of files, responsibilities, and coupled files for coding and audit
 | `src/data/events*.js` | 15 standalone `?` events (`events-a`, `events-b`, `events`) | `src/core/gambit.js` |
 | `src/data/story-chains*.js` | 10 branching story chains (30 prelude/sequel events) + Korean flag labels | `src/core/story.js` |
 | `src/data/guide*.js` | In-game Tactical Guide: basics, glossary, effects, 7 synergies, tips, live 90-item lookup | `src/ui/guide-view.js`, `tests/guide.test.mjs` |
+| `src/battle/tooltips.js` | Pure Korean intent formatter, threat summary, slingshot damage estimator & keyword tooltips | `src/ui/battle-hud.js`, `src/battle/enemy-turn.js`, `tests/battle-tooltips.test.mjs` |
 | `src/battle/*` | Battle setup, engine, deck, timing, card-actions, hazards, physics, FX/SFX queue, renderer | `src/ui/battle-view.js`, `tests/battle.test.mjs` |
 | `src/platform/*` | `storage.js`, `pwa.js`, `audio.js`, `share.js` | `src/main.js`, `sw.js` |
-| `src/ui/*` | DOM views: `shell`, `codex`, `guide`, `origin`, `map`, `node`, `event-shop`, `battle` | `index.html`, `src/main.js` |
+| `src/ui/*` | DOM views: `shell`, `codex`, `guide`, `origin`, `map`, `node`, `event-shop`, `battle-hud`, `battle` | `index.html`, `src/main.js` |
 | `scripts/verify.mjs` | Static guard: JS syntax, 300-line budget, SW assets, DOM IDs | `index.html`, `sw.js`, `src/**` |
-| `tests/*.test.mjs` | 11 Node test suites (`core`, `origin`, `battle`, `deck-timing`, `map-loop`, `gambit-shop`, `story-chains`, `sector-endings`, `endgame-pack`, `codex-share`, `guide`) | `src/**` |
+| `tests/*.test.mjs` | 12 Node test suites (`core`..`codex-share`, `guide`, `battle-tooltips`) | `src/**` |

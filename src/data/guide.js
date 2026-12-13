@@ -15,9 +15,9 @@ export const GUIDE_TABS = Object.freeze([
 ]);
 
 const EXEC_KO = Object.freeze({
-  slingshot: '슬링샷',
-  'aim-shot': '조준 사격',
-  instant: '즉시 발동',
+  slingshot: '드래그 돌진',
+  'aim-shot': '드래그 사격',
+  instant: '탭 즉시사용',
 });
 
 const OWNER_KO = Object.freeze({
@@ -34,7 +34,7 @@ function buildLookupEntries() {
     title: `${c.name}`,
     tag: `${OWNER_KO[c.owner] || c.owner} · ${c.cost} AP · ${EXEC_KO[c.exec] || c.exec}`,
     summary: c.desc,
-    points: c.perfectDesc ? [`Perfect 보너스: ${c.perfectDesc}`] : [],
+    points: c.perfectDesc ? [`★ 타이밍 보너스: ${c.perfectDesc}`] : [],
     keywords: `${c.id} ${c.name} ${OWNER_KO[c.owner] || ''} ${EXEC_KO[c.exec] || ''} ${c.desc} ${c.perfectDesc || ''} 카드`,
   }));
 
