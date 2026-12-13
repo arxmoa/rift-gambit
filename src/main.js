@@ -11,6 +11,7 @@ import { generateSeed, sanitizeSeed } from './core/rng.js';
 import { PHASES, createInitialRun, transitionPhase } from './core/run-state.js';
 import { buildShopInventory, purchaseShopItem } from './core/shop.js';
 import * as Audio from './platform/audio.js';
+import * as Bgm from './platform/bgm.js';
 import { initPwa, readRunParamsFromUrl } from './platform/pwa.js';
 import { copyChallengeLink, shareOrDownloadPoster } from './platform/share.js';
 import * as Store from './platform/storage.js';
@@ -42,7 +43,8 @@ let shopSession = null;
 let pendingEventOutcome = null;
 let codexTab = 'endings';
 
-Audio.setMuted(prefs.muted);
+Audio.setSfxMuted(prefs.sfxMuted);
+Bgm.setBgmMuted(prefs.bgmMuted);
 const urlParams = readRunParamsFromUrl();
 if (urlParams.ascension !== null) {
   prefs = { ...prefs, ascension: urlParams.ascension, storyMode: false };
@@ -50,8 +52,37 @@ if (urlParams.ascension !== null) {
 }
 
 const tapAudio = () => { Audio.unlockAudio(); Audio.playUiTap(); };
-const guideController = createGuideController(getGuideElements(), { onTap: tapAudio });
-const storyController = createStoryController(getStoryElements(), { onTap: tapAudio });
+
+function toggleBgm() {
+  Audio.unlockAudio();
+  prefs = { ...prefs, bgmMuted: !prefs.bgmMuted };
+  Bgm.setBgmMuted(prefs.bgmMuted);
+  Store.savePrefs(prefs);
+  Audio.playUiTap();
+  if (!shellEls.titleScreen.hidden) renderTitle();
+  guideController.syncAudioButtons();
+}
+
+function toggleSfx() {
+  prefs = { ...prefs, sfxMuted: !prefs.sfxMuted };
+  Audio.setSfxMuted(prefs.sfxMuted);
+  Store.savePrefs(prefs);
+  if (!prefs.sfxMuted) tapAudio();
+  if (!shellEls.titleScreen.hidden) renderTitle();
+  guideController.syncAudioButtons();
+}
+
+const guideController = createGuideController(getGuideElements(), {
+  onTap: tapAudio,
+  getAudioState: () => ({ bgmMuted: prefs.bgmMuted, sfxMuted: prefs.sfxMuted }),
+  onToggleBgm: toggleBgm,
+  onToggleSfx: toggleSfx,
+});
+
+const storyController = createStoryController(getStoryElements(), {
+  onTap: tapAudio,
+  onVoiceBlip(speakerId, stepIdx) { Audio.playVoiceBlip(speakerId, stepIdx); },
+});
 
 const battleController = createBattleController(battleEls, {
   initialAimMode: prefs.aimMode,
@@ -88,7 +119,8 @@ function renderTitle(toastMsg = '') {
     ascension: prefs.ascension,
     meta,
     codex,
-    muted: prefs.muted,
+    bgmMuted: prefs.bgmMuted,
+    sfxMuted: prefs.sfxMuted,
     storyMode: prefs.storyMode,
   });
   showTitleToast(shellEls, toastMsg);
@@ -97,11 +129,13 @@ function renderTitle(toastMsg = '') {
 function openTitle(toastMsg = '') {
   hideAllScreens();
   pendingEventOutcome = null;
+  Bgm.setBgmTheme('ambient');
   renderTitle(toastMsg);
 }
 
 function openCodex() {
   hideAllScreens();
+  Bgm.setBgmTheme('ambient');
   renderCodexScreen(codexEls, codex, codexTab, (nextTab) => { Audio.playUiTap(); codexTab = nextTab; openCodex(); });
 }
 
@@ -119,6 +153,7 @@ function startFreshRun(rawSeed) {
 function openOriginRoll() {
   if (!activeRun || activeRun.phase !== PHASES.ORIGIN_ROLL) return;
   hideAllScreens();
+  Bgm.setBgmTheme('ambient');
   if (!originSession || originSession.draft.seed !== activeRun.seed) {
     const rIdx = activeRun.economy.rerolls > 0 ? 0 : 1;
     const draft = rollOriginProfile(activeRun.seed, 'ronin', rIdx, activeRun.ascension || 0);
@@ -144,6 +179,7 @@ function renderOutcomeScreen(endedRun) {
   meta = Store.recordRunMeta(endedRun);
   codex = recordRunToCodex(codex, endedRun);
   Store.saveCodex(codex);
+  Bgm.setBgmTheme('story');
   if (endedRun.phase === PHASES.VICTORY) Audio.playVictory();
   else Audio.playDefeat();
   if (endedRun.phase === PHASES.DEFEAT) { Store.clearRun(); activeRun = null; }
@@ -171,18 +207,22 @@ function routeActiveRun() {
   hideAllScreens();
 
   if (pendingEventOutcome) {
+    Bgm.setBgmTheme('ambient');
     renderEventOutcomeView(nodeEls, pendingEventOutcome, () => { Audio.playUiTap(); pendingEventOutcome = null; routeActiveRun(); });
     return;
   }
 
   const storyScene = getPendingStoryScene(activeRun);
   if (storyScene) {
+    Bgm.setBgmTheme(Bgm.resolveBgmTheme({ storySceneId: storyScene.id }));
     storyController.open(storyScene, (doneScene, choiceId) => {
       const { run } = resolveStoryScene(activeRun, doneScene, choiceId);
       commitAndRoute(run);
     });
     return;
   }
+
+  Bgm.setBgmTheme(Bgm.resolveBgmTheme({ phase: activeRun.phase, nodeType: activeRun.activeNodeType }));
 
   if (activeRun.phase === PHASES.MAP) {
     activeRun = ensureSectorMap(activeRun);
@@ -230,10 +270,7 @@ function routeActiveRun() {
       shopSession = { key: shopKey, inventory: buildShopInventory(activeRun), boughtKeys: new Set(), showPurgeDeck: false };
     }
     renderShopView(nodeEls, activeRun, shopSession, {
-      onBuy(action, key) {
-        const res = purchaseShopItem(activeRun, action);
-        if (res.ok) { Audio.playShopBuy(); shopSession.boughtKeys.add(key); commitAndRoute(res.run); }
-      },
+      onBuy(action, key) { const res = purchaseShopItem(activeRun, action); if (res.ok) { Audio.playShopBuy(); shopSession.boughtKeys.add(key); commitAndRoute(res.run); } },
       onToggleDeckPurge(flag) { Audio.playUiTap(); shopSession.showPurgeDeck = flag; routeActiveRun(); },
       onPurgeDeckCard(deckIndex) {
         const res = purchaseShopItem(activeRun, { kind: 'purge-card', deckIndex });
@@ -270,15 +307,8 @@ function commitAndRoute(nextRun) {
   routeActiveRun();
 }
 
-function setStoryMode(nextStoryMode) {
-  tapAudio();
-  prefs = { ...prefs, storyMode: Boolean(nextStoryMode) };
-  Store.savePrefs(prefs);
-  renderTitle();
-}
-
-shellEls.btnModeStory.addEventListener('click', () => setStoryMode(true));
-shellEls.btnModeTactical.addEventListener('click', () => setStoryMode(false));
+shellEls.btnModeStory.addEventListener('click', () => { tapAudio(); prefs = { ...prefs, storyMode: true }; Store.savePrefs(prefs); renderTitle(); });
+shellEls.btnModeTactical.addEventListener('click', () => { tapAudio(); prefs = { ...prefs, storyMode: false }; Store.savePrefs(prefs); renderTitle(); });
 shellEls.btnRandomSeed.addEventListener('click', () => { tapAudio(); shellEls.seedInput.value = generateSeed(); });
 shellEls.btnAscPrev.addEventListener('click', () => { tapAudio(); prefs = { ...prefs, ascension: clampAscension(prefs.ascension - 1) }; Store.savePrefs(prefs); renderTitle(); });
 shellEls.btnAscNext.addEventListener('click', () => { tapAudio(); prefs = { ...prefs, ascension: clampAscension(prefs.ascension + 1) }; Store.savePrefs(prefs); renderTitle(); });
@@ -286,14 +316,8 @@ shellEls.btnOpenCodex.addEventListener('click', () => { tapAudio(); openCodex();
 codexEls.btnClose.addEventListener('click', () => { Audio.playUiTap(); openTitle(); });
 shellEls.btnNewRun.addEventListener('click', () => { tapAudio(); startFreshRun(shellEls.seedInput.value); });
 shellEls.btnResumeRun.addEventListener('click', () => { tapAudio(); routeActiveRun(); });
-
-shellEls.btnToggleMute.addEventListener('click', () => {
-  prefs = { ...prefs, muted: !prefs.muted };
-  Audio.setMuted(prefs.muted);
-  Store.savePrefs(prefs);
-  if (!prefs.muted) tapAudio();
-  renderTitle();
-});
+shellEls.btnToggleBgm.addEventListener('click', toggleBgm);
+shellEls.btnToggleSfx.addEventListener('click', toggleSfx);
 
 shellEls.btnShareSeed.addEventListener('click', async () => {
   tapAudio();

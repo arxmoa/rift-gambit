@@ -79,6 +79,7 @@
     './src/platform/storage.js',
     './src/platform/pwa.js',
     './src/platform/audio.js',
+    './src/platform/bgm.js',
     './src/platform/share.js',
     './src/ui/shell-view.js',
     './src/ui/codex-view.js',

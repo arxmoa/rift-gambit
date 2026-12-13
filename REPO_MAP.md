@@ -4,12 +4,12 @@ Compact index of files, responsibilities, and coupled files for coding and audit
 
 | Path | Responsibility | Read Together When Changing |
 |---|---|---|
-| `index.html` | App shell: Title (+Story/Tactical Mode), Codex, Pilot Select, Map, Node, Battle, Guide, Onboarding & Story modals | `src/ui/*`, `scripts/verify.mjs` |
+| `index.html` | App shell: Title (+Story/Tactical Mode, BGM/SFX toggles), Codex, Pilot Select, Map, Node, Battle, Guide, Onboarding & Story modals | `src/ui/*`, `scripts/verify.mjs` |
 | `manifest.webmanifest` | PWA metadata and vector icon declaration | `assets/icon.svg`, `sw.js` |
 | `sw.js` | Offline cache lifecycle with timeout and normalized navigation fallback | `index.html`, `src/platform/pwa.js`, `scripts/verify.mjs` |
 | `assets/icon.svg` | Single source of truth vector app icon (`128x128`) | `manifest.webmanifest`, `index.html` |
 | `styles/*.css` | `tokens`, `layout`, `origin`, `battle`, `map`, `codex`, `guide`, `onboarding`, `story` (all <=300 lines) | `index.html`, `src/ui/*` |
-| `src/main.js` | Entry wiring, Story Mode/Scenes, Onboarding/Guide/Codex/Map/Node/Battle routing | `src/core/*`, `src/platform/*`, `src/ui/*` |
+| `src/main.js` | Entry wiring, BGM/SFX routing, Story Mode/Scenes, Onboarding/Guide/Codex/Map/Node/Battle routing | `src/core/*`, `src/platform/*`, `src/ui/*` |
 | `src/core/rng.js` | Pure deterministic Mulberry32 PRNG with isolated named streams | `tests/core.test.mjs`, `src/core/*` |
 | `src/core/run-state.js` | Canonical `RunState` v1 schema, FSM transitions, Story Mode, Ascension & Endless fields | `src/core/*` |
 | `src/core/hooks.js` | Priority-ordered hook pipeline for quirks, relics, and curses | `src/core/hook-sources.js`, `tests/core.test.mjs` |
@@ -44,7 +44,9 @@ Compact index of files, responsibilities, and coupled files for coding and audit
 | `src/battle/enemy-ships.js` | Shaded aim-rotating enemy starships, glowing cores, elite aura & dual-ring capital bosses | `src/battle/renderer.js`, `src/data/enemies.js` |
 | `src/battle/tooltips.js` | Pure Korean intent formatter, threat summary, slingshot damage estimator & keyword tooltips | `src/ui/battle-hud.js`, `src/battle/enemy-turn.js`, `tests/battle-tooltips.test.mjs` |
 | `src/battle/*` | Battle setup, engine, enemy-turn, deck, timing, card-actions, physics, debris/smoke/vignette FX, renderer | `src/ui/battle-view.js`, `tests/visual-anim.test.mjs` |
-| `src/platform/*` | `storage.js`, `pwa.js`, `audio.js`, `share.js` | `src/main.js`, `sw.js` |
+| `src/platform/audio.js` | Shared Web Audio SFX synth, 8-character voice presets, pentatonic combo pitch & aim tension | `src/platform/bgm.js`, `tests/audio-bgm.test.mjs` |
+| `src/platform/bgm.js` | Procedural 4-theme Web Audio BGM engine (`ambient`/`story`/`battle`/`boss`) with 0.6s crossfade | `src/main.js`, `tests/audio-bgm.test.mjs` |
+| `src/platform/*` | `storage.js` (separate BGM/SFX prefs), `pwa.js`, `audio.js`, `bgm.js`, `share.js` | `src/main.js`, `sw.js` |
 | `src/ui/*` | DOM views: `shell`, `codex`, `guide`, `onboarding`, `story`, `origin`, `map`, `node`, `event-shop`, `battle-hud`, `battle` | `index.html`, `src/main.js` |
 | `scripts/verify.mjs` | Static guard: JS syntax, 300-line budget, SW assets, DOM IDs | `index.html`, `sw.js`, `src/**` |
-| `tests/*.test.mjs` | 16 Node test suites (`core`..`encounter-balance`, `narrative`) | `src/**` |
+| `tests/*.test.mjs` | 17 Node test suites (`core`..`narrative`, `audio-bgm`) | `src/**` |
