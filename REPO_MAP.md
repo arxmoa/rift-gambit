@@ -52,4 +52,4 @@ Compact index of files, responsibilities, and coupled files for coding and audit
 | `src/platform/*` | `storage.js` (separate BGM/SFX prefs), `pwa.js`, `audio.js`, `bgm.js`, `share.js` | `src/main.js`, `sw.js` |
 | `src/ui/*` | DOM views: `shell`, `codex`, `guide`, `onboarding`, `story`, `origin`, `map`, `node`, `event-shop`, `battle-hud`, `battle` | `index.html`, `src/main.js` |
 | `scripts/verify.mjs` | Static guard: JS syntax, 300-line budget, SW assets, DOM IDs | `index.html`, `sw.js`, `src/**` |
-| `tests/*.test.mjs` | 18 Node test suites (`core`..`audio-bgm`, `artwork`) | `src/**` |
+| `tests/*.test.mjs` | 19 Node test suites (`core`..`artwork`, `run-simulation`) | `src/**` |
