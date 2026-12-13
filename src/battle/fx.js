@@ -6,7 +6,21 @@ export function createFxState() {
     rings: [],
     popups: [],
     slashes: [],
+    sounds: [],
   };
+}
+
+export function queueSound(state, name) {
+  if (!state || !state.fx || !Array.isArray(state.fx.sounds) || !name) return;
+  state.fx.sounds.push(name);
+  if (state.fx.sounds.length > 24) state.fx.sounds.shift();
+}
+
+export function drainSounds(state) {
+  if (!state || !state.fx || !Array.isArray(state.fx.sounds) || state.fx.sounds.length === 0) {
+    return [];
+  }
+  return state.fx.sounds.splice(0, state.fx.sounds.length);
 }
 
 export function logBattle(state, text) {

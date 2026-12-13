@@ -20,7 +20,7 @@ import {
   createTurnFlags,
   planEnemyIntents,
 } from './enemy-turn.js';
-import { createFxState } from './fx.js';
+import { createFxState, queueSound } from './fx.js';
 import { ARENA } from './physics.js';
 
 export function createBattleState(run, options = {}) {
@@ -167,6 +167,7 @@ export function createBattleState(run, options = {}) {
     ],
   };
 
+  if (nodeType === 'boss') queueSound(state, 'boss-warn');
   const extraDraw = applyTurnStartHooks(state);
   drawCards(deck, Math.max(1, TURN_DRAW_COUNT + extraDraw), rng);
   state.selectedCardUid = pickFirstActionCardUid(deck, state.player.energy);

@@ -2,7 +2,7 @@ import { HOOK_EVENTS, runHook } from '../core/hooks.js';
 import { PHASES, addChronicleEntry, transitionPhase } from '../core/run-state.js';
 import { getCardById } from '../data/cards.js';
 import { drawCards } from './deck.js';
-import { addParticles, addPopup, addRing, addSlash, logBattle } from './fx.js';
+import { addParticles, addPopup, addRing, addSlash, logBattle, queueSound } from './fx.js';
 import { ARENA, PHYSICS, clamp } from './physics.js';
 import { createTimingPrompt } from './timing.js';
 
@@ -51,6 +51,7 @@ export const PHYSICS_HOOKS = Object.freeze({
     addRing(state, x, y, 36, '#fbbf24', 2.5);
     addParticles(state, x, y, '#fbbf24', 8);
     state.fx.shake = Math.max(state.fx.shake, 4.5);
+    queueSound(state, 'bounce');
 
     const act = state.activeAction;
     if (act) {
@@ -85,6 +86,7 @@ export const PHYSICS_HOOKS = Object.freeze({
     dealDamageToEnemy(state, enemy, dmg, p.bounceCount > 0 ? 'BANK!' : '', {
       ignoreShield: Boolean(act.ignoreShield),
     });
+    queueSound(state, 'hit');
 
     if (act.markOnHit && enemy.hp > 0) {
       enemy.mark = Math.max(enemy.mark || 0, act.markOnHit);
@@ -130,6 +132,7 @@ export const PHYSICS_HOOKS = Object.freeze({
     addRing(state, enemy.x, enemy.y, 40, '#f472b6', 2.5);
     state.fx.hitstop = Math.max(state.fx.hitstop, 0.04);
     state.fx.shake = Math.max(state.fx.shake, 6);
+    queueSound(state, 'collision');
     applyCollisionPlayerShield(state, hookRes.payload.shieldPlayer);
   },
 
@@ -147,6 +150,7 @@ export const PHYSICS_HOOKS = Object.freeze({
     addRing(state, (a.x + b.x) * 0.5, (a.y + b.y) * 0.5, 48, '#fbbf24', 3);
     state.fx.hitstop = Math.max(state.fx.hitstop, 0.055);
     state.fx.shake = Math.max(state.fx.shake, 8);
+    queueSound(state, 'collision');
     logBattle(state, `연쇄 충돌! ${a.name} ↔ ${b.name} (${dmg} 피해)`);
     applyCollisionPlayerShield(state, hookRes.payload.shieldPlayer);
   },
@@ -156,6 +160,7 @@ export const PHYSICS_HOOKS = Object.freeze({
     addRing(state, hazard.x, hazard.y, 46, '#22d3ee', 3.5);
     addParticles(state, hazard.x, hazard.y, '#22d3ee', 12);
     state.fx.shake = Math.max(state.fx.shake, 6);
+    queueSound(state, 'bounce');
 
     if (actor === 'player') {
       addPopup(state, hazard.x, hazard.y - 20, 'PRISM BOOST!', '#67e8f9', 13);
@@ -181,6 +186,7 @@ export const PHYSICS_HOOKS = Object.freeze({
     addRing(state, hazard.x, hazard.y, pullR, '#a78bfa', 4);
     addParticles(state, hazard.x, hazard.y, '#c084fc', 16);
     state.fx.shake = Math.max(state.fx.shake, 8);
+    queueSound(state, 'collision');
     logBattle(state, `중력 코어 펄스! 반경 내 적 수렴 + ${dmg} 압궤 피해`);
 
     for (const e of state.enemies) {
@@ -212,6 +218,7 @@ export const PHYSICS_HOOKS = Object.freeze({
     addParticles(state, hazard.x, hazard.y, '#fb923c', 22);
     state.fx.hitstop = Math.max(state.fx.hitstop, 0.075);
     state.fx.shake = Math.max(state.fx.shake, 12);
+    queueSound(state, 'explosion');
     logBattle(state, `플라즈마 배럴 기폭! 범위 ${hazard.blastDamage} 피해`);
 
     for (const e of state.enemies) {

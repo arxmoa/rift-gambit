@@ -2,7 +2,7 @@ import { HOOK_EVENTS, runHook } from '../core/hooks.js';
 import { getEnemyArchetype } from '../data/enemies.js';
 import { grantVoltPerfectEnergy } from './card-actions.js';
 import { TURN_DRAW_COUNT, discardHand, drawCards, pickFirstActionCardUid } from './deck.js';
-import { addPopup, addRing, logBattle } from './fx.js';
+import { addPopup, addRing, logBattle, queueSound } from './fx.js';
 import { ARENA, clamp } from './physics.js';
 
 const NON_ATTACK_INTENTS = new Set(['guard', 'shield-all']);
@@ -87,8 +87,12 @@ export function finishEnemyTurn(state, justGuard = false) {
     grantVoltPerfectEnergy(state);
     addRing(state, p.x, p.y, 58, '#fde047', 4);
     addPopup(state, p.x, p.y - 28, `JUST GUARD -${reductionPool}`, '#fde047', 14);
+    queueSound(state, 'perfect');
     logBattle(state, `저스트 가드 성공! 받는 피해 ${reductionPool} 경감`);
   }
+
+  let tookDamage = false;
+  let blockedHit = false;
 
   for (const e of state.enemies) {
     if (e.hp <= 0 || !e.intent) continue;
@@ -133,6 +137,7 @@ export function finishEnemyTurn(state, justGuard = false) {
       dmg = Math.max(0, Math.round(dmgHook.payload.damage));
     }
     if (dmg > 0) {
+      tookDamage = true;
       p.hp = Math.max(0, p.hp - dmg);
       p.hitFlash = 0.25;
       state.fx.shake = Math.max(state.fx.shake, 10);
@@ -143,6 +148,7 @@ export function finishEnemyTurn(state, justGuard = false) {
         addPopup(state, e.x, e.y - 20, `+${heal}`, '#e879f9', 12);
       }
     } else {
+      blockedHit = true;
       addPopup(state, p.x, p.y - 18, 'BLOCKED', '#34d399', 13);
     }
 
@@ -159,8 +165,12 @@ export function finishEnemyTurn(state, justGuard = false) {
     }
   }
 
+  if (tookDamage) queueSound(state, 'player-hit');
+  else if (blockedHit) queueSound(state, 'guard');
+
   if (p.hp <= 0) {
     state.phase = 'DEFEAT';
+    queueSound(state, 'defeat');
     logBattle(state, '기체 대파. 신호 두절.');
     return true;
   }

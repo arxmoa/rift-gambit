@@ -2,7 +2,7 @@ import { HOOK_EVENTS, runHook } from '../core/hooks.js';
 import { computeGambitChance } from '../core/origin.js';
 import { getCardById } from '../data/cards.js';
 import { drawCards, findCardInHand, pickFirstActionCardUid, removeCardFromHand } from './deck.js';
-import { addParticles, addPopup, addRing, addSlash, logBattle } from './fx.js';
+import { addParticles, addPopup, addRing, addSlash, logBattle, queueSound } from './fx.js';
 import { ARENA, PHYSICS, clamp, distToSegmentSq } from './physics.js';
 import { dealDamageToEnemy } from './resolver.js';
 import { createTimingPrompt } from './timing.js';
@@ -84,6 +84,7 @@ export function playInstantCard(state, cardUid) {
     p.shield += pm.shield;
     addRing(state, p.x, p.y, 44, '#34d399', 2.8);
     addPopup(state, p.x, p.y - 20, `방어 +${pm.shield}`, '#34d399', 13);
+    queueSound(state, 'guard');
   }
   if (pm.energyGain) {
     p.energy += pm.energyGain;
@@ -107,6 +108,7 @@ export function playInstantCard(state, cardUid) {
     const dmg = Math.max(2, Math.round(p.shield * pm.shieldRatioDamage));
     addRing(state, p.x, p.y, 170, '#34d399', 4);
     dealAoeDamage(state, dmg, 'SHIELD');
+    queueSound(state, 'collision');
   }
 
   if (pm.pullCenter) {
@@ -126,9 +128,11 @@ export function playInstantCard(state, cardUid) {
         e.vulnerable = (e.vulnerable || 0) + 3;
       }
     }
+    queueSound(state, 'collision');
   } else if (pm.aoeDamage) {
     addRing(state, p.x, p.y, 150, '#fbbf24', 3);
     dealAoeDamage(state, pm.aoeDamage, 'ZAP');
+    queueSound(state, 'hit');
   }
 
   if (pm.gambitChance) {
@@ -141,12 +145,14 @@ export function playInstantCard(state, cardUid) {
       if (pm.winDraw) drawCards(state.deck, pm.winDraw, state.rng);
       if (pm.winAoeDamage) dealAoeDamage(state, pm.winAoeDamage, 'JACKPOT');
       addPopup(state, p.x, p.y - 26, `도박 성공(${pct}%)!`, '#fbbf24', 14);
+      queueSound(state, 'perfect');
       logBattle(state, `[${card.name}] 성공(${pct}%)!`);
     } else {
       if (pm.loseAoeDamage) dealAoeDamage(state, pm.loseAoeDamage, 'GRAZE');
       if (pm.loseShield) p.shield += pm.loseShield;
       if (pm.loseLuck) state.luck += pm.loseLuck;
       addPopup(state, p.x, p.y - 26, `보정(${pct}%)`, '#94a3b8', 13);
+      queueSound(state, 'guard');
       logBattle(state, `[${card.name}] 빗나감(${pct}%) → 안전 효과 발동`);
     }
   } else {
@@ -155,6 +161,7 @@ export function playInstantCard(state, cardUid) {
 
   if (state.enemies.every((e) => e.hp <= 0)) {
     state.phase = 'VICTORY';
+    queueSound(state, 'victory');
     logBattle(state, `전투 승리! +${state.creditsReward} 크레딧 획득`);
     return true;
   }
@@ -191,6 +198,7 @@ export function fireAimShotCard(state, cardUid, dirX, dirY, hazardHook) {
   const endX = clamp(p.x + nx * 460, ARENA.pad, ARENA.width - ARENA.pad);
   const endY = clamp(p.y + ny * 460, ARENA.pad, ARENA.height - ARENA.pad);
   addSlash(state, (p.x + endX) * 0.5, (p.y + endY) * 0.5, ang, '#fbbf24');
+  queueSound(state, 'hit');
 
   const candidates = state.enemies
     .filter((e) => e.hp > 0 && distToSegmentSq(e.x, e.y, p.x, p.y, endX, endY) <= Math.pow(e.radius + 10, 2))
@@ -267,6 +275,7 @@ export function applyStrikePerfectBonus(state, timing) {
   addRing(state, timing.x, timing.y, 64, '#fde047', 4);
   addParticles(state, timing.x, timing.y, '#fde047', 16);
   addPopup(state, timing.x, timing.y - 24, 'PERFECT!', '#fde047', 16);
+  queueSound(state, 'perfect');
 
   if (pf.damageMultBonus && target && target.hp > 0) {
     const extra = Math.max(2, Math.round(state.player.baseDashDamage * pf.damageMultBonus * mult));
@@ -290,9 +299,7 @@ export function applyStrikePerfectBonus(state, timing) {
   if (pf.bounceBonusAdd && state.activeAction) {
     state.activeAction.bounceBonusAdd = (state.activeAction.bounceBonusAdd || 0) + pf.bounceBonusAdd * mult;
   }
-  if (pf.collisionDamageBonus) {
-    state.turnFlags.collisionDamageBonus += Math.round(pf.collisionDamageBonus * mult);
-  }
+  if (pf.collisionDamageBonus) state.turnFlags.collisionDamageBonus += Math.round(pf.collisionDamageBonus * mult);
   if (pf.drawPerBounce && state.activeAction) state.activeAction.drawPerBounce = pf.drawPerBounce;
   if (pf.echoBlastDamage && state.activeAction) {
     state.activeAction.echoBlastDamage = Math.round(pf.echoBlastDamage * mult);

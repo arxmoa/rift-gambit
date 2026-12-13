@@ -2,7 +2,7 @@ import { getCardById } from '../data/cards.js';
 import { applyStrikePerfectBonus, fireAimShotCard, playInstantCard } from './card-actions.js';
 import { findCardInHand, pickFirstActionCardUid, removeCardFromHand } from './deck.js';
 import { finishEnemyTurn, getIncomingAttackTotal, planEnemyIntents } from './enemy-turn.js';
-import { addPopup, addRing, logBattle, tickFx } from './fx.js';
+import { addPopup, addRing, logBattle, queueSound, tickFx } from './fx.js';
 import { PHYSICS, clamp, stepKineticPhysics } from './physics.js';
 import { PHYSICS_HOOKS, applyBattleOutcomeToRun, finalizeActiveAction } from './resolver.js';
 import { createBattleState } from './setup.js';
@@ -102,6 +102,7 @@ export function launchSlingshotDash(state, dirX, dirY, power, explicitCardUid = 
   state.activeAction = activeAction;
   state.phase = BATTLE_PHASES.ANIMATING;
   addRing(state, p.x, p.y, 32, '#22d3ee', 2);
+  queueSound(state, 'dash');
 
   if (!findCardInHand(state.deck, state.selectedCardUid)) {
     state.selectedCardUid = pickFirstActionCardUid(state.deck, p.energy);
@@ -127,6 +128,7 @@ export function performGuardAction(state) {
   state.player.shield += gain;
   addRing(state, state.player.x, state.player.y, 44, '#34d399', 3);
   addPopup(state, state.player.x, state.player.y - 20, `방어 +${gain}`, '#34d399', 14);
+  queueSound(state, 'guard');
   return true;
 }
 
@@ -184,6 +186,7 @@ export function stepBattle(state, rawDt) {
     state.timing = null;
     finalizeActiveAction(state);
     state.phase = BATTLE_PHASES.VICTORY;
+    queueSound(state, 'victory');
     logBattle(state, `전투 승리! +${state.creditsReward} 크레딧 획득`);
     return;
   }
