@@ -12,11 +12,14 @@
     './styles/layout.css',
     './styles/origin.css',
     './styles/battle.css',
+    './styles/map.css',
     './src/main.js',
     './src/core/rng.js',
     './src/core/run-state.js',
     './src/core/hooks.js',
     './src/core/origin.js',
+    './src/core/map-gen.js',
+    './src/core/rewards.js',
     './src/data/chassis.js',
     './src/data/origin-pool.js',
     './src/data/enemies.js',
@@ -36,6 +39,8 @@
     './src/ui/shell-view.js',
     './src/ui/origin-view.js',
     './src/ui/battle-view.js',
+    './src/ui/map-view.js',
+    './src/ui/node-view.js',
   ];
 
   self.addEventListener('install', (event) => {

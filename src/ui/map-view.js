@@ -1,0 +1,156 @@
+import { MAP_ROWS, NODE_META, getMapNodeById, getSelectableNodeIds } from '../core/map-gen.js';
+import { getChassisById } from '../data/chassis.js';
+import { getFlawById, getQuirkById } from '../data/origin-pool.js';
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+const COL_X_PCT = [19, 50, 81];
+
+export function getMapElements() {
+  return {
+    screen: document.getElementById('map-screen'),
+    sectorPill: document.getElementById('map-sector-pill'),
+    seedLabel: document.getElementById('map-seed-label'),
+    hp: document.getElementById('map-hp'),
+    credits: document.getElementById('map-credits'),
+    luck: document.getElementById('map-luck'),
+    deckCount: document.getElementById('map-deck-count'),
+    pilotLine: document.getElementById('map-pilot-line'),
+    badges: document.getElementById('map-badges'),
+    alignOrder: document.getElementById('map-align-order'),
+    alignChaos: document.getElementById('map-align-chaos'),
+    alignRift: document.getElementById('map-align-rift'),
+    canvasWrap: document.getElementById('map-canvas-wrap'),
+    edgesSvg: document.getElementById('map-edges-svg'),
+    nodesLayer: document.getElementById('map-nodes-layer'),
+    chronicle: document.getElementById('map-chronicle'),
+    btnTitle: document.getElementById('btn-map-title'),
+    btnAbandon: document.getElementById('btn-map-abandon'),
+  };
+}
+
+function getNodePosPct(node) {
+  const x = COL_X_PCT[node.col] ?? 50;
+  // Row 6 (Boss) at top (~10%), Row 0 (Start) at bottom (~90%)
+  const t = node.row / Math.max(1, MAP_ROWS - 1);
+  const y = 90 - t * 80;
+  return { x, y };
+}
+
+function addChip(container, text, cls = '') {
+  const el = document.createElement('span');
+  el.className = `run-chip ${cls}`.trim();
+  el.textContent = text;
+  container.appendChild(el);
+}
+
+export function renderMapScreen(els, run, onSelectNode) {
+  els.screen.hidden = false;
+  els.sectorPill.textContent = `SECTOR ${run.sector}/${run.maxSectors} · FLOOR ${run.floor}/${MAP_ROWS}`;
+  els.seedLabel.textContent = `SEED ${run.seed}`;
+
+  els.hp.textContent = `${run.pilot.hp}/${run.pilot.maxHp}`;
+  els.credits.textContent = `${run.economy.credits} CR`;
+  els.luck.textContent = run.pilot.luck >= 0 ? `+${run.pilot.luck}` : String(run.pilot.luck);
+  els.deckCount.textContent = `${run.deck.length}장`;
+
+  const ch = getChassisById(run.pilot.chassisId);
+  els.pilotLine.textContent = ch
+    ? `${ch.name}(${run.pilot.originGrade || '-'}급) · 돌진 ${run.pilot.baseDashDamage} · 도탄 ${run.pilot.maxBounces}회 · 에너지 ${run.pilot.energyMax}AP`
+    : '기체 미편성';
+
+  els.badges.innerHTML = '';
+  for (const qId of run.pilot.quirks) {
+    const q = getQuirkById(qId);
+    if (q) addChip(els.badges, q.name);
+  }
+  if (run.pilot.flaw) {
+    const f = getFlawById(run.pilot.flaw);
+    if (f) addChip(els.badges, `결함:${f.name}`, 'is-curse');
+  }
+  for (const rId of run.relics) addChip(els.badges, `유물:${rId}`, 'is-relic');
+  for (const cId of run.curses) addChip(els.badges, `저주:${cId}`, 'is-curse');
+
+  els.alignOrder.textContent = `질서 ${run.alignment.order}`;
+  els.alignChaos.textContent = `혼돈 ${run.alignment.chaos}`;
+  els.alignRift.textContent = `심연 ${run.alignment.rift}`;
+
+  const map = run.map;
+  const selectableSet = new Set(getSelectableNodeIds(map));
+  const visitedSet = new Set(map.visitedIds || []);
+
+  // Render SVG edges
+  els.edgesSvg.innerHTML = '';
+  els.edgesSvg.setAttribute('viewBox', '0 0 100 100');
+  els.edgesSvg.setAttribute('preserveAspectRatio', 'none');
+
+  for (const node of map.nodes) {
+    const p1 = getNodePosPct(node);
+    for (const nextId of node.nextIds) {
+      const target = getMapNodeById(map, nextId);
+      if (!target) continue;
+      const p2 = getNodePosPct(target);
+      const line = document.createElementNS(SVG_NS, 'line');
+      line.setAttribute('x1', String(p1.x));
+      line.setAttribute('y1', String(p1.y));
+      line.setAttribute('x2', String(p2.x));
+      line.setAttribute('y2', String(p2.y));
+
+      let edgeClass = 'map-edge';
+      if (visitedSet.has(node.id) && visitedSet.has(target.id)) {
+        edgeClass += ' is-visited';
+      } else if (map.currentNodeId === node.id && selectableSet.has(target.id)) {
+        edgeClass += ' is-selectable';
+      }
+      line.setAttribute('class', edgeClass);
+      els.edgesSvg.appendChild(line);
+    }
+  }
+
+  // Render node buttons
+  els.nodesLayer.innerHTML = '';
+  for (const node of map.nodes) {
+    const pos = getNodePosPct(node);
+    const meta = NODE_META[node.type] || NODE_META.battle;
+    const isCurrent = map.currentNodeId === node.id;
+    const isVisited = visitedSet.has(node.id);
+    const isSelectable = selectableSet.has(node.id);
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = [
+      'map-node',
+      `type-${node.type}`,
+      isCurrent ? 'is-current' : '',
+      isVisited && !isCurrent ? 'is-visited' : '',
+      isSelectable ? 'is-selectable' : '',
+    ]
+      .filter(Boolean)
+      .join(' ');
+    btn.style.left = `${pos.x}%`;
+    btn.style.top = `${pos.y}%`;
+    btn.disabled = !isSelectable;
+    btn.setAttribute('aria-label', `${node.row + 1}층 ${meta.label}`);
+
+    const icon = document.createElement('span');
+    icon.className = 'map-node-icon';
+    icon.textContent = meta.icon;
+    const label = document.createElement('span');
+    label.className = 'map-node-label';
+    label.textContent = meta.short;
+    btn.appendChild(icon);
+    btn.appendChild(label);
+
+    if (isSelectable) {
+      btn.addEventListener('click', () => onSelectNode(node.id));
+    }
+    els.nodesLayer.appendChild(btn);
+  }
+
+  els.chronicle.innerHTML = '';
+  const recent = run.chronicle.slice(-4).reverse();
+  for (const item of recent) {
+    const li = document.createElement('li');
+    li.textContent = `[${item.tag}] ${item.text}`;
+    els.chronicle.appendChild(li);
+  }
+}

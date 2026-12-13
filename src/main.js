@@ -1,32 +1,42 @@
-import { applyBattleOutcomeToRun, createBattleState } from './battle/engine.js';
-import { HOOK_EVENTS, runHook } from './core/hooks.js';
-import { applyOriginSelection, computeGambitChance, rollOriginProfile } from './core/origin.js';
-import { createRng, generateSeed, sanitizeSeed } from './core/rng.js';
+import { createBattleState } from './battle/engine.js';
+import { ensureSectorMap, selectMapNode } from './core/map-gen.js';
+import { applyOriginSelection, rollOriginProfile } from './core/origin.js';
 import {
-  PHASES,
-  adjustAlignment,
-  createInitialRun,
-  transitionPhase,
-} from './core/run-state.js';
-import { getFlawById, getQuirkById } from './data/origin-pool.js';
+  applyRestAction,
+  buildLightShopStock,
+  buyShopItem,
+  enterBattleReward,
+  resolveBattleReward,
+  resolveQuickEvent,
+} from './core/rewards.js';
+import { generateSeed, sanitizeSeed } from './core/rng.js';
+import { PHASES, createInitialRun, transitionPhase } from './core/run-state.js';
 import { initPwa, readSeedFromUrl } from './platform/pwa.js';
 import { clearRun, loadPrefs, loadRun, savePrefs, saveRun } from './platform/storage.js';
 import { createBattleController, getBattleElements } from './ui/battle-view.js';
-import { getOriginElements, renderOriginScreen } from './ui/origin-view.js';
+import { getMapElements, renderMapScreen } from './ui/map-view.js';
 import {
-  getShellElements,
-  renderRunScreen,
-  renderTitleScreen,
-  showPwaNotice,
-} from './ui/shell-view.js';
+  getNodeElements,
+  renderOutcomeView,
+  renderQuickEventView,
+  renderRestView,
+  renderRewardView,
+  renderShopView,
+} from './ui/node-view.js';
+import { getOriginElements, renderOriginScreen } from './ui/origin-view.js';
+import { getShellElements, renderTitleScreen, showPwaNotice } from './ui/shell-view.js';
 
 const shellEls = getShellElements();
 const originEls = getOriginElements();
+const mapEls = getMapElements();
+const nodeEls = getNodeElements();
 const battleEls = getBattleElements();
 
 let prefs = loadPrefs();
 let activeRun = loadRun();
 let originSession = null;
+let restUiState = { showPurgeList: false };
+let shopSession = null;
 
 const battleController = createBattleController(battleEls, {
   initialAimMode: prefs.aimMode,
@@ -44,24 +54,21 @@ const battleController = createBattleController(battleEls, {
       openTitle();
       return;
     }
-    const nextRun = applyBattleOutcomeToRun(activeRun, finishedBattle);
-    if (nextRun.phase === PHASES.DEFEAT) {
-      clearRun();
-      activeRun = null;
-      openTitle();
-      return;
-    }
-    commitRunScreen(nextRun);
+    const nextRun = enterBattleReward(activeRun, finishedBattle);
+    commitAndRoute(nextRun);
   },
 });
 
-function hideAllSubScreens() {
+function hideAllScreens() {
+  shellEls.titleScreen.hidden = true;
   originEls.originScreen.hidden = true;
+  mapEls.screen.hidden = true;
+  nodeEls.screen.hidden = true;
   battleController.stop();
 }
 
 function openTitle() {
-  hideAllSubScreens();
+  hideAllScreens();
   const urlSeed = readSeedFromUrl();
   const initialSeed = urlSeed || (activeRun ? activeRun.seed : generateSeed());
   renderTitleScreen(shellEls, activeRun, initialSeed);
@@ -70,20 +77,12 @@ function openTitle() {
 function buildOriginSession(run, chassisId = 'ronin') {
   const rerollIndex = run.economy.rerolls > 0 ? 0 : 1;
   const draft = rollOriginProfile(run.seed, chassisId, rerollIndex);
-  return {
-    chassisId,
-    rerollIndex,
-    draft,
-    selectedPactId: draft.pacts[0].id,
-  };
+  return { chassisId, rerollIndex, draft, selectedPactId: draft.pacts[0].id };
 }
 
 function openOriginRoll() {
   if (!activeRun || activeRun.phase !== PHASES.ORIGIN_ROLL) return;
-  battleController.stop();
-  shellEls.titleScreen.hidden = true;
-  shellEls.runScreen.hidden = true;
-
+  hideAllScreens();
   if (!originSession || originSession.draft.seed !== activeRun.seed) {
     originSession = buildOriginSession(activeRun);
   }
@@ -110,68 +109,141 @@ function openOriginRoll() {
   });
 }
 
-function commitRunScreen(nextRun) {
-  activeRun = nextRun;
-  saveRun(activeRun);
-  hideAllSubScreens();
-  renderRunScreen(shellEls, activeRun);
-}
-
-function openBattle() {
-  if (!activeRun) return;
-  if (activeRun.phase === PHASES.MAP) {
-    activeRun = transitionPhase(activeRun, PHASES.BATTLE, `섹터 ${activeRun.sector}-${activeRun.floor + 1} 전술 교전 개시.`);
-    saveRun(activeRun);
-  }
-  shellEls.titleScreen.hidden = true;
-  shellEls.runScreen.hidden = true;
-  originEls.originScreen.hidden = true;
-  battleController.start(
-    createBattleState(activeRun, { timingAssist: prefs.timingAssist, strictDeck: true })
-  );
-}
-
-function collectPilotHookSources(run) {
-  const sources = [];
-  for (const id of run.pilot.quirks) {
-    const q = getQuirkById(id);
-    if (q) sources.push(q);
-  }
-  if (run.pilot.flaw) {
-    const f = getFlawById(run.pilot.flaw);
-    if (f) sources.push(f);
-  }
-  return sources;
-}
-
-function runPhaseDemoStep() {
-  if (!activeRun) return;
-
-  if (activeRun.phase === PHASES.MAP) {
-    let next = transitionPhase(activeRun, PHASES.EVENT, '미지 신호 노드(?)에 진입했습니다.');
-    const baseChance = computeGambitChance(0.6, next.pilot.luck);
-    const hookRes = runHook(
-      HOOK_EVENTS.ON_GAMBIT_ROLL,
-      { successChance: baseChance },
-      collectPilotHookSources(next)
-    );
-    const eventRng = createRng(next.seed, `event:${next.chronicle.length}`);
-    const ok = eventRng.chance(hookRes.payload.successChance);
-    const pct = Math.round(hookRes.payload.successChance * 100);
-    const note = hookRes.triggered.map((t) => t.log).join(', ');
-
-    next = adjustAlignment(
-      next,
-      ok ? { order: 1 } : { rift: 1 },
-      ok
-        ? `확률 판정(${pct}%) 성공! 질서 +1${note ? ` (${note})` : ''}`
-        : `확률 판정(${pct}%) 불행 발생! 심연 +1${note ? ` (${note})` : ''}`
-    );
-    commitRunScreen(next);
+function routeActiveRun() {
+  if (!activeRun) {
+    openTitle();
     return;
   }
 
-  commitRunScreen(transitionPhase(activeRun, PHASES.MAP, '사건 정산을 마치고 분기 맵으로 복귀했습니다.'));
+  if (activeRun.phase === PHASES.ORIGIN_ROLL) {
+    openOriginRoll();
+    return;
+  }
+
+  hideAllScreens();
+
+  if (activeRun.phase === PHASES.MAP) {
+    activeRun = ensureSectorMap(activeRun);
+    saveRun(activeRun);
+    renderMapScreen(mapEls, activeRun, (nodeId) => {
+      restUiState = { showPurgeList: false };
+      shopSession = null;
+      commitAndRoute(selectMapNode(activeRun, nodeId));
+    });
+    return;
+  }
+
+  if (activeRun.phase === PHASES.BATTLE) {
+    battleController.start(
+      createBattleState(activeRun, {
+        timingAssist: prefs.timingAssist,
+        strictDeck: true,
+        nodeType: activeRun.activeNodeType || 'battle',
+      })
+    );
+    return;
+  }
+
+  if (activeRun.phase === PHASES.REWARD && activeRun.pendingReward) {
+    renderRewardView(nodeEls, activeRun, {
+      onPickCard(cardId) {
+        commitAndRoute(resolveBattleReward(activeRun, cardId));
+      },
+      onSkip() {
+        commitAndRoute(resolveBattleReward(activeRun, null));
+      },
+    });
+    return;
+  }
+
+  if (activeRun.phase === PHASES.REST) {
+    renderRestView(nodeEls, activeRun, restUiState, {
+      onHeal() {
+        commitAndRoute(applyRestAction(activeRun, 'heal'));
+      },
+      onReinforce() {
+        commitAndRoute(applyRestAction(activeRun, 'reinforce'));
+      },
+      onTogglePurge(flag) {
+        restUiState = { showPurgeList: flag };
+        routeActiveRun();
+      },
+      onPurgeCard(deckIndex) {
+        restUiState = { showPurgeList: false };
+        commitAndRoute(applyRestAction(activeRun, 'purge', { deckIndex }));
+      },
+    });
+    return;
+  }
+
+  if (activeRun.phase === PHASES.SHOP) {
+    if (!shopSession || shopSession.key !== `${activeRun.sector}-${activeRun.floor}`) {
+      shopSession = {
+        key: `${activeRun.sector}-${activeRun.floor}`,
+        stock: buildLightShopStock(activeRun),
+        boughtIds: new Set(),
+      };
+    }
+    renderShopView(nodeEls, activeRun, shopSession.stock, shopSession.boughtIds, {
+      onBuyCard(item) {
+        const res = buyShopItem(activeRun, { kind: 'card', ...item });
+        if (res.ok) {
+          shopSession.boughtIds.add(item.cardId);
+          commitAndRoute(res.run);
+        }
+      },
+      onBuyHeal() {
+        const res = buyShopItem(activeRun, { kind: 'heal' });
+        if (res.ok) {
+          shopSession.boughtIds.add('__heal__');
+          commitAndRoute(res.run);
+        }
+      },
+      onLeave() {
+        shopSession = null;
+        commitAndRoute(transitionPhase(activeRun, PHASES.MAP, '상점을 떠나 분기 맵으로 복귀했습니다.'));
+      },
+    });
+    return;
+  }
+
+  if (activeRun.phase === PHASES.EVENT) {
+    renderQuickEventView(nodeEls, activeRun, {
+      onResolve(mode) {
+        const { run } = resolveQuickEvent(activeRun, mode);
+        commitAndRoute(run);
+      },
+    });
+    return;
+  }
+
+  if (activeRun.phase === PHASES.VICTORY || activeRun.phase === PHASES.DEFEAT) {
+    clearRun();
+    const endedRun = activeRun;
+    activeRun = null;
+    renderOutcomeView(nodeEls, endedRun, {
+      onNewRun() {
+        const seed = generateSeed();
+        shellEls.seedInput.value = seed;
+        activeRun = createInitialRun(seed);
+        saveRun(activeRun);
+        originSession = buildOriginSession(activeRun, 'ronin');
+        routeActiveRun();
+      },
+      onTitle: openTitle,
+    });
+    return;
+  }
+
+  openTitle();
+}
+
+function commitAndRoute(nextRun) {
+  activeRun = nextRun;
+  if (activeRun.phase !== PHASES.VICTORY && activeRun.phase !== PHASES.DEFEAT) {
+    saveRun(activeRun);
+  }
+  routeActiveRun();
 }
 
 shellEls.btnRandomSeed.addEventListener('click', () => {
@@ -184,21 +256,15 @@ shellEls.btnNewRun.addEventListener('click', () => {
   activeRun = createInitialRun(seed);
   saveRun(activeRun);
   originSession = buildOriginSession(activeRun, 'ronin');
-  openOriginRoll();
+  routeActiveRun();
 });
 
-shellEls.btnResumeRun.addEventListener('click', () => {
-  if (!activeRun) return;
-  if (activeRun.phase === PHASES.ORIGIN_ROLL) openOriginRoll();
-  else if (activeRun.phase === PHASES.BATTLE) openBattle();
-  else commitRunScreen(activeRun);
-});
+shellEls.btnResumeRun.addEventListener('click', routeActiveRun);
 
 originEls.btnReroll.addEventListener('click', () => {
   if (!activeRun || !originSession || activeRun.economy.rerolls <= 0) return;
   activeRun = { ...activeRun, economy: { ...activeRun.economy, rerolls: 0 } };
   saveRun(activeRun);
-
   const nextDraft = rollOriginProfile(activeRun.seed, originSession.chassisId, 1);
   originSession = {
     chassisId: originSession.chassisId,
@@ -213,15 +279,12 @@ originEls.btnConfirm.addEventListener('click', () => {
   if (!activeRun || !originSession) return;
   const { run } = applyOriginSelection(activeRun, originSession.draft, originSession.selectedPactId);
   originSession = null;
-  commitRunScreen(run);
+  commitAndRoute(run);
 });
 
 originEls.btnBack.addEventListener('click', openTitle);
-shellEls.btnEnterBattle.addEventListener('click', openBattle);
-shellEls.btnNextOrigin.addEventListener('click', runPhaseDemoStep);
-shellEls.btnBackTitle.addEventListener('click', openTitle);
-
-shellEls.btnAbandonRun.addEventListener('click', () => {
+mapEls.btnTitle.addEventListener('click', openTitle);
+mapEls.btnAbandon.addEventListener('click', () => {
   clearRun();
   activeRun = null;
   originSession = null;

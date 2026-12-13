@@ -13,13 +13,14 @@
   <link rel="stylesheet" href="./styles/layout.css">
   <link rel="stylesheet" href="./styles/origin.css">
   <link rel="stylesheet" href="./styles/battle.css">
+  <link rel="stylesheet" href="./styles/map.css">
 </head>
 <body>
   <main id="app-shell" class="app-shell">
     <div id="pwa-banner" class="pwa-banner" hidden></div>
 
     <section id="title-screen" class="panel">
-      <div class="eyebrow">SL-04 // TACTICAL KINETIC ROGUELITE</div>
+      <div class="eyebrow">SL-05 // TACTICAL KINETIC ROGUELITE</div>
       <h1 class="title-heading">RIFT<br><span>GAMBIT</span></h1>
       <p class="subtitle">턴제 덱빌딩 전술 × 물리 슬링샷 × 확률성 분기 크로니클</p>
 
@@ -65,6 +66,72 @@
       </div>
     </section>
 
+    <section id="map-screen" class="panel map-panel" hidden>
+      <div class="map-top-bar">
+        <span id="map-sector-pill" class="map-sector-pill">SECTOR 1/3</span>
+        <span id="map-seed-label" class="resume-meta mono">-</span>
+      </div>
+
+      <div class="map-vitals-grid">
+        <div class="stat-card">
+          <span class="stat-k">HP</span>
+          <strong id="map-hp" class="stat-v">60/60</strong>
+        </div>
+        <div class="stat-card">
+          <span class="stat-k">CREDITS</span>
+          <strong id="map-credits" class="stat-v">80 CR</strong>
+        </div>
+        <div class="stat-card">
+          <span class="stat-k">LUCK</span>
+          <strong id="map-luck" class="stat-v">0</strong>
+        </div>
+        <div class="stat-card">
+          <span class="stat-k">DECK</span>
+          <strong id="map-deck-count" class="stat-v">8장</strong>
+        </div>
+      </div>
+
+      <div id="map-pilot-line" class="chassis-desc-box"></div>
+      <div id="map-badges" class="badge-strip"></div>
+
+      <div class="align-grid">
+        <div id="map-align-order" class="pill pill-order">질서 0</div>
+        <div id="map-align-chaos" class="pill pill-chaos">혼돈 0</div>
+        <div id="map-align-rift" class="pill pill-rift">심연 0</div>
+      </div>
+
+      <div id="map-canvas-wrap" class="map-canvas-wrap" aria-label="분기형 섹터 맵">
+        <svg id="map-edges-svg" class="map-edges-svg"></svg>
+        <div id="map-nodes-layer" class="map-nodes-layer"></div>
+      </div>
+
+      <div class="map-legend">
+        <span>⚔ 전투</span>
+        <span>★ 엘리트</span>
+        <span>? 사건</span>
+        <span>$ 상점</span>
+        <span>+ 휴식</span>
+        <span>☠ 보스</span>
+      </div>
+
+      <ul id="map-chronicle" class="chronicle-list"></ul>
+
+      <div class="action-row">
+        <button id="btn-map-title" class="btn" type="button">타이틀로</button>
+        <button id="btn-map-abandon" class="btn btn-danger" type="button">런 포기</button>
+      </div>
+    </section>
+
+    <section id="node-screen" class="panel node-panel" hidden>
+      <div>
+        <div id="node-eyebrow" class="eyebrow">NODE</div>
+        <h2 id="node-title" class="node-title">노드</h2>
+      </div>
+      <p id="node-subtitle" class="node-subtitle"></p>
+      <div id="node-body" class="node-body"></div>
+      <div id="node-actions" class="stack-actions"></div>
+    </section>
+
     <section id="battle-screen" class="panel battle-panel" hidden>
       <div class="battle-hud-top">
         <div>
@@ -98,63 +165,6 @@
         <button id="btn-battle-timing" class="btn" type="button">타이밍: ON</button>
         <button id="btn-battle-aim-mode" class="btn" type="button">조준: 당기기</button>
         <button id="btn-battle-end-turn" class="btn btn-primary" type="button">턴 종료</button>
-      </div>
-    </section>
-
-    <section id="run-screen" class="panel" hidden>
-      <div class="eyebrow">ACTIVE RUN STATE // SECTOR OVERVIEW</div>
-
-      <div class="hud-grid">
-        <div class="stat-card">
-          <span class="stat-k">SEED</span>
-          <strong id="hud-seed" class="stat-v mono">-</strong>
-        </div>
-        <div class="stat-card">
-          <span class="stat-k">PHASE</span>
-          <strong id="hud-phase" class="stat-v">-</strong>
-        </div>
-        <div class="stat-card">
-          <span class="stat-k">SECTOR</span>
-          <strong id="hud-sector" class="stat-v">1-0</strong>
-        </div>
-        <div class="stat-card">
-          <span class="stat-k">HP</span>
-          <strong id="hud-hp" class="stat-v">60/60</strong>
-        </div>
-        <div class="stat-card">
-          <span class="stat-k">CREDITS</span>
-          <strong id="hud-credits" class="stat-v">80</strong>
-        </div>
-        <div class="stat-card">
-          <span class="stat-k">LUCK</span>
-          <strong id="hud-luck" class="stat-v">0</strong>
-        </div>
-      </div>
-
-      <h2 class="section-title">편성 기체 &amp; 보유 효과</h2>
-      <div id="run-pilot-summary" class="chassis-desc-box"></div>
-      <div id="run-badges" class="badge-strip"></div>
-
-      <h2 class="section-title">성향 3축 (Chronicle Axis)</h2>
-      <div class="align-grid">
-        <div id="align-order" class="pill pill-order">질서 0</div>
-        <div id="align-chaos" class="pill pill-chaos">혼돈 0</div>
-        <div id="align-rift" class="pill pill-rift">심연 0</div>
-      </div>
-
-      <h2 class="section-title">독립 PRNG 스트림 프리뷰</h2>
-      <div id="stream-preview" class="code-box"></div>
-
-      <h2 class="section-title">크로니클 로그</h2>
-      <ul id="chronicle-list" class="chronicle-list"></ul>
-
-      <div class="stack-actions" style="margin-top: 14px;">
-        <button id="btn-enter-battle" class="btn btn-primary" type="button">전술 아레나 출격 (BATTLE)</button>
-        <button id="btn-next-origin" class="btn" type="button">확률 이벤트(?) 훅 시뮬</button>
-      </div>
-      <div class="action-row">
-        <button id="btn-back-title" class="btn" type="button">타이틀로</button>
-        <button id="btn-abandon-run" class="btn btn-danger" type="button">런 초기화</button>
       </div>
     </section>
   </main>
