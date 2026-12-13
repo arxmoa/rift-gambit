@@ -90,6 +90,10 @@ export const PHYSICS_HOOKS = Object.freeze({
       enemy.mark = Math.max(enemy.mark || 0, act.markOnHit);
       addPopup(state, enemy.x, enemy.y - enemy.radius - 18, '표식', '#fde047', 11);
     }
+    if (act.vulnerableOnHit && enemy.hp > 0) {
+      enemy.vulnerable = (enemy.vulnerable || 0) + act.vulnerableOnHit;
+      addPopup(state, enemy.x, enemy.y - enemy.radius - 28, '취약', '#f472b6', 11);
+    }
 
     const kb = (PHYSICS.playerKnockback * (act.knockbackMult || 1)) / enemy.mass;
     enemy.vx += Math.cos(dashAng) * kb;

@@ -1,4 +1,5 @@
 import { resolveBossMutation } from '../core/boss-mutation.js';
+import { getAscensionProfile, getEndlessScaling } from '../core/endgame.js';
 import { collectRunHookSources } from '../core/hook-sources.js';
 import { createRng } from '../core/rng.js';
 import { getChassisById } from '../data/chassis.js';
@@ -33,7 +34,14 @@ export function createBattleState(run, options = {}) {
   );
   const sectorTheme = getSectorTheme(sector);
   const bossMutation = nodeType === 'boss' ? resolveBossMutation(run, sector) : null;
-  const sectorScale = 1 + Math.max(0, sector - 1) * 0.16;
+  const asc = getAscensionProfile(run.ascension || 0);
+  const endless = getEndlessScaling(sector, run.maxSectors || 3);
+
+  const effectiveSector = Math.min(3, sector);
+  const sectorScale = 1 + Math.max(0, effectiveSector - 1) * 0.16;
+  const totalHpScale = sectorScale * asc.enemyHpMult * endless.hpMult;
+  const globalAttackBonus = asc.enemyAttackBonus + endless.attackBonus;
+
   const rng = createRng(run.seed, `battle:s${sector}:f${run.floor}:${encounter.id}`);
   const chassis = getChassisById(run.pilot.chassisId) || getChassisById('ronin');
   const cardIds = run.deck && run.deck.length ? run.deck : chassis.starterDeck;
@@ -43,7 +51,10 @@ export function createBattleState(run, options = {}) {
     const arch = getEnemyArchetype(spec.archetype);
     const isBossUnit = arch.tier === 'boss';
     const hpMult = isBossUnit && bossMutation ? bossMutation.hpMult : 1;
-    const scaledHp = Math.max(12, Math.round(arch.maxHp * sectorScale * hpMult));
+    const scaledHp = Math.max(12, Math.round(arch.maxHp * totalHpScale * hpMult));
+    const bossShield = isBossUnit
+      ? (bossMutation ? bossMutation.startShield : 0) + asc.bossStartShield + endless.bossShieldBonus
+      : 0;
     return {
       id: `e-${i + 1}`,
       archetype: arch.id,
@@ -59,8 +70,8 @@ export function createBattleState(run, options = {}) {
       color: arch.color,
       hp: scaledHp,
       maxHp: scaledHp,
-      shield: isBossUnit && bossMutation ? bossMutation.startShield : 0,
-      attackBonus: isBossUnit && bossMutation ? bossMutation.attackBonus : 0,
+      shield: bossShield,
+      attackBonus: globalAttackBonus + (isBossUnit && bossMutation ? bossMutation.attackBonus : 0),
       intentCycle: isBossUnit && bossMutation && bossMutation.intentCycle ? bossMutation.intentCycle : null,
       openingGuard: Boolean(isBossUnit && bossMutation && bossMutation.openingGuard),
       mark: 0,
@@ -82,14 +93,21 @@ export function createBattleState(run, options = {}) {
     pulsedThisDash: false,
   }));
 
-  const bonusCr = bossMutation ? bossMutation.bonusCredits : 0;
-  const baseCredits = Math.round(encounter.creditsReward * (1 + Math.max(0, sector - 1) * 0.1)) + bonusCr;
+  const bonusCr = (bossMutation ? bossMutation.bonusCredits : 0) + (nodeType === 'boss' ? asc.bossCreditsBonus : 0);
+  const baseCredits = Math.round(
+    (encounter.creditsReward * (1 + Math.max(0, effectiveSector - 1) * 0.1) + bonusCr) * endless.creditsMult
+  );
+
+  const depthTag = endless.isEndless ? ` [심연 D${endless.depth}]` : '';
+  const ascTag = asc.level > 0 ? ` [${asc.code}]` : '';
 
   const state = {
     encounterId: encounter.id,
-    encounterName: encounter.name,
+    encounterName: `${encounter.name}${depthTag}`,
     nodeType,
     sector,
+    ascension: asc.level,
+    endlessDepth: endless.depth,
     sectorTheme,
     bossMutation,
     creditsReward: baseCredits,
@@ -144,8 +162,8 @@ export function createBattleState(run, options = {}) {
     },
     logs: [
       bossMutation && bossMutation.id !== 'standard'
-        ? `[${encounter.name}] 보스 변이 발동: ${bossMutation.name}!`
-        : `[${encounter.name}] ${sectorTheme.name} 교전 개시 (${sectorTheme.hazardName})`,
+        ? `[${encounter.name}${depthTag}${ascTag}] 보스 변이 발동: ${bossMutation.name}!`
+        : `[${encounter.name}${depthTag}${ascTag}] ${sectorTheme.name} 교전 개시 (${sectorTheme.hazardName})`,
     ],
   };
 

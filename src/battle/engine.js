@@ -73,6 +73,7 @@ export function launchSlingshotDash(state, dirX, dirY, power, explicitCardUid = 
       knockbackMult: pm.knockbackMult || 1,
       ignoreShield: Boolean(pm.ignoreShield),
       markOnHit: pm.markOnHit || 0,
+      vulnerableOnHit: pm.vulnerableOnHit || 0,
       bankedDamageBonus: pm.bankedDamageBonus || 0,
       bounceAoeDamage: pm.bounceAoeDamage || 0,
       shieldDamageBonus: pm.shieldDamageRatio ? Math.round(p.shield * pm.shieldDamageRatio) : 0,
