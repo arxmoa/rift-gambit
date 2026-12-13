@@ -1,9 +1,9 @@
 # ROADMAP — RIFT GAMBIT (10-Slice Vertical Plan)
 
-대형 볼륨까지 안정적으로 확장하기 위해 모든 기능을 **독립 검증 가능한 10개 수직 슬라이스**로 분할합니다.  
+대형 볼륨까지 안정적으로 확장하기 위해 모든 기능을 **독립 검증 가능한 10개 수직 슬라이스**로 분할했습니다.  
 각 슬라이스는 `node scripts/verify.mjs` + `node --test` 통과 및 GitHub Pages 즉시 실행 상태를 완료 기준(DoD)으로 삼습니다.
 
-## 진행 현황
+## 진행 현황 (10 / 10 완료 — v1.0)
 
 - [x] **SL-01: 기반 스캐폴딩 & 시드 코어**
   - Zero-Build ESM 구조, `scripts/verify.mjs` 정적 가드 (300줄 제한 · 문법 · SW · DOM ID 검사)
@@ -23,9 +23,9 @@
 - [x] **SL-08: 3섹터 · 적 아키타입 · 보스 변이 & 멀티 엔딩**
   - 섹터 1~3 고유 지형 기믹(배럴/프리즘 범퍼/중력 코어), 적 12종, 섹터 보스 3종, 성향·플래그 보스 변이 & 멀티 엔딩 5종 (`src/core/boss-mutation.js`, `src/data/endings.js`)
 - [x] **SL-09: 대형 콘텐츠 팩 & 엔드게임**
-  - 선언형 전술 카드 **52종** 확장(공용 + 로닌/볼트/이지스 전용 카드 풀) (`src/data/cards*.js`, `src/battle/card-actions.js`)
-  - 훅 기반 유물 **30종** 확장 (`src/data/relics*.js`)
-  - 승천(Ascension) 난이도 **A0 ~ A5** 누적 규칙(적 HP/공격, 보스 방어, 시작 자금/체력/저주, 휴식 회복률, 확률 페널티) 및 타이틀 선택 UI (`src/core/endgame.js`, `src/ui/shell-view.js`)
-  - 3섹터 클리어 후 진입하는 **무한 심연(Endless Abyss)** 모드(섹터 4→∞ 순환 · 심도별 스케일링 · 메타 최고 기록 저장) 및 단위 테스트 (`tests/endgame-pack.test.mjs`)
-- [ ] **SL-10: Web Audio · 도감 · 시드 공유 & PWA 완성**
-  - 합성 SFX, 엔딩/사건/유물 도감 & 영구 해금, `?seed=` 공유 & 결과 포스터
+  - 선언형 카드 52종 · 훅 기반 유물 30종 · 승천 난이도 A0~A5 · 무한 심연(Endless Abyss) 모드 (`src/core/endgame.js`, `tests/endgame-pack.test.mjs`)
+- [x] **SL-10: Web Audio · 도감 · 시드 공유 & PWA 완성**
+  - Web Audio API 합성 SFX(대시/도탄/충돌/폭발/Perfect/가드/확률 판정/보스 경고/승패) 및 순수 전투 SFX 큐 (`src/platform/audio.js`, `src/battle/fx.js`)
+  - 엔딩 5종 · 유물 30종 · 연쇄 스토리 10종 · 카드 52종 · 기체 클리어 · 영구 마일스톤 5종 도감(Codex) (`src/core/codex.js`, `src/ui/codex-view.js`)
+  - `?seed=` & `&asc=` 챌린지 링크 복사/자동 로드 및 `720×960` Canvas PNG 결과 포스터 공유/저장 (`src/platform/share.js`, `src/platform/pwa.js`)
+  - 도감·공유·SFX 큐 단위 테스트 (`tests/codex-share.test.mjs`) 및 PWA 오프라인 캐시 완결

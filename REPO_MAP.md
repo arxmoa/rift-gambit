@@ -4,17 +4,18 @@ Compact index of files, responsibilities, and coupled files for coding and audit
 
 | Path | Responsibility | Read Together When Changing |
 |---|---|---|
-| `index.html` | App shell: Title (+Ascension), Origin Roll, Map, Node/Ending, Battle | `src/ui/*`, `scripts/verify.mjs` |
+| `index.html` | App shell: Title (+Ascension/Audio/Share), Codex, Origin, Map, Node, Battle | `src/ui/*`, `scripts/verify.mjs` |
 | `manifest.webmanifest` | PWA metadata and vector icon declaration | `assets/icon.svg`, `sw.js` |
 | `sw.js` | Offline cache lifecycle with timeout and normalized navigation fallback | `index.html`, `src/platform/pwa.js`, `scripts/verify.mjs` |
 | `assets/icon.svg` | Single source of truth vector app icon (`128x128`) | `manifest.webmanifest`, `index.html` |
-| `styles/*.css` | `tokens`, `layout`, `origin`, `battle`, `map` stylesheets (all <=300 lines) | `index.html`, `src/ui/*` |
-| `src/main.js` | Entry wiring, Ascension selector, Endless Abyss entry, RunState routing | `src/core/*`, `src/battle/engine.js`, `src/ui/*` |
+| `styles/*.css` | `tokens`, `layout`, `origin`, `battle`, `map`, `codex` stylesheets (all <=300 lines) | `index.html`, `src/ui/*` |
+| `src/main.js` | Entry wiring, Codex/Origin/Map/Node/Battle routing, audio & share hooks | `src/core/*`, `src/platform/*`, `src/ui/*` |
 | `src/core/rng.js` | Pure deterministic Mulberry32 PRNG with isolated named streams | `tests/core.test.mjs`, `src/core/*` |
 | `src/core/run-state.js` | Canonical `RunState` v1 schema, FSM transitions, Ascension & Endless fields | `src/core/*` |
 | `src/core/hooks.js` | Priority-ordered hook pipeline for quirks, relics, and curses | `src/core/hook-sources.js`, `tests/core.test.mjs` |
 | `src/core/hook-sources.js` | Shared collector merging pilot quirks, flaw, relics, and curses | `src/battle/setup.js`, `src/core/gambit.js`, `src/core/map-gen.js` |
-| `src/core/endgame.js` | Ascension A0~A5 cumulative profiles, Endless Abyss scaling & entry | `src/core/origin.js`, `src/core/rewards.js`, `src/battle/setup.js`, `tests/endgame-pack.test.mjs` |
+| `src/core/endgame.js` | Ascension A0~A5 cumulative profiles, Endless Abyss scaling & entry | `src/core/origin.js`, `src/core/rewards.js`, `tests/endgame-pack.test.mjs` |
+| `src/core/codex.js` | Pure Codex discovery/unlock tracker, progress stats, and 5 milestones | `src/platform/storage.js`, `src/ui/codex-view.js`, `tests/codex-share.test.mjs` |
 | `src/core/origin.js` | Pure Origin Roll generator, Ascension start penalties/curse, Neow pacts | `src/core/endgame.js`, `src/data/chassis.js`, `tests/origin.test.mjs` |
 | `src/core/map-gen.js` | Deterministic 7-row sector map generator & `ON_NODE_ENTER` hook dispatch | `src/core/run-state.js`, `src/ui/map-view.js`, `tests/map-loop.test.mjs` |
 | `src/core/rewards.js` | Battle reward 3-card draft, rest (Ascension-scaled), Endless boss loop | `src/core/endgame.js`, `src/data/cards.js`, `src/ui/node-view.js` |
@@ -32,8 +33,11 @@ Compact index of files, responsibilities, and coupled files for coding and audit
 | `src/data/endings.js` | 5 victory multi-endings (`END-01`~`END-05`) & defeat epilogue | `src/core/story.js`, `src/ui/node-view.js` |
 | `src/data/events*.js` | 15 standalone `?` events (`events-a`, `events-b`, `events`) | `src/core/gambit.js` |
 | `src/data/story-chains*.js` | 10 branching story chains (30 prelude/sequel events) + Korean flag labels | `src/core/story.js` |
-| `src/battle/*` | Battle setup, engine, deck, timing, card-actions, hazards, physics, renderer | `src/ui/battle-view.js`, `tests/battle.test.mjs` |
-| `src/platform/*` | `localStorage` persistence (run, prefs, meta records) & PWA registration | `src/main.js`, `sw.js` |
-| `src/ui/*` | DOM views: `shell`, `origin`, `map`, `node`, `event-shop`, `battle` | `index.html`, `src/main.js` |
+| `src/battle/*` | Battle setup, engine, deck, timing, card-actions, hazards, physics, FX/SFX queue, renderer | `src/ui/battle-view.js`, `tests/battle.test.mjs` |
+| `src/platform/storage.js` | Safe `localStorage` persistence for run, prefs, meta, and Codex | `src/core/codex.js`, `src/main.js` |
+| `src/platform/pwa.js` | Service worker registration and `?seed=`/`&asc=` URL reader | `sw.js`, `src/main.js`, `tests/codex-share.test.mjs` |
+| `src/platform/audio.js` | Zero-asset Web Audio API synthesizer + haptic helper | `src/ui/battle-view.js`, `src/main.js` |
+| `src/platform/share.js` | `?seed=` challenge URL copy & 720x960 Canvas PNG result poster generator | `src/ui/node-view.js`, `src/main.js`, `tests/codex-share.test.mjs` |
+| `src/ui/*` | DOM views: `shell`, `codex`, `origin`, `map`, `node`, `event-shop`, `battle` | `index.html`, `src/main.js` |
 | `scripts/verify.mjs` | Static guard: JS syntax, 300-line budget, SW assets, DOM IDs | `index.html`, `sw.js`, `src/**` |
-| `tests/*.test.mjs` | 9 Node test suites (`core`, `origin`, `battle`, `deck-timing`, `map-loop`, `gambit-shop`, `story-chains`, `sector-endings`, `endgame-pack`) | `src/**` |
+| `tests/*.test.mjs` | 10 Node test suites (`core`, `origin`, `battle`, `deck-timing`, `map-loop`, `gambit-shop`, `story-chains`, `sector-endings`, `endgame-pack`, `codex-share`) | `src/**` |
