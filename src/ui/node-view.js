@@ -4,6 +4,7 @@ import { MIN_DECK_SIZE, SKIP_REWARD_CREDITS } from '../core/rewards.js';
 import { evaluateChronicleProfile, resolveRunEnding } from '../core/story.js';
 import { getCardById } from '../data/cards.js';
 import { getChassisById } from '../data/chassis.js';
+import { getEndingEmblemSvg, renderSvgInto } from '../data/key-visuals.js';
 import { getFlagLabel } from '../data/story-chains.js';
 
 export function getNodeElements() {
@@ -155,6 +156,12 @@ export function renderOutcomeView(els, run, handlers) {
   els.subtitle.textContent = `SEED ${run.seed} · ${ch ? ch.name : '-'} (${run.pilot.originGrade || '-'}급) · ${ending.subtitle}`;
 
   els.body.innerHTML = '';
+  const emblemWrap = makeEl('div', 'outcome-emblem-wrap');
+  const emblemBox = makeEl('div', `outcome-emblem tone-${ending.tone || 'neutral'}`);
+  renderSvgInto(emblemBox, getEndingEmblemSvg(ending));
+  emblemWrap.appendChild(emblemBox);
+  els.body.appendChild(emblemWrap);
+
   const banner = makeEl('div', `outcome-banner ${win ? 'is-victory' : 'is-defeat'}`, ending.epilogue);
   els.body.appendChild(banner);
 

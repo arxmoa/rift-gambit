@@ -2,11 +2,13 @@ import { getCodexProgress } from '../core/codex.js';
 import { MAX_ASCENSION, getAscensionProfile } from '../core/endgame.js';
 import { PHASES } from '../core/run-state.js';
 import { getPilotCharacter } from '../data/characters.js';
+import { TITLE_HERO_SVG, renderSvgInto } from '../data/key-visuals.js';
 
 export function getShellElements() {
   return {
     pwaBanner: document.getElementById('pwa-banner'),
     titleScreen: document.getElementById('title-screen'),
+    titleHeroArt: document.getElementById('title-hero-art'),
     btnModeStory: document.getElementById('btn-mode-story'),
     btnModeTactical: document.getElementById('btn-mode-tactical'),
     modeHint: document.getElementById('mode-hint'),
@@ -56,6 +58,10 @@ export function renderTitleScreen(els, savedRun, seedValue, options = {}) {
     storyMode = true,
   } = options;
   els.titleScreen.hidden = false;
+
+  if (els.titleHeroArt && !els.titleHeroArt.hasChildNodes()) {
+    renderSvgInto(els.titleHeroArt, TITLE_HERO_SVG);
+  }
 
   if (seedValue) {
     els.seedInput.value = seedValue;

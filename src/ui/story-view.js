@@ -1,4 +1,7 @@
 import { getCharacter } from '../data/characters.js';
+import { renderPortraitInto } from '../data/portraits.js';
+
+const BOSS_SPEAKERS = new Set(['warden', 'arbiter', 'sovereign']);
 
 export function getStoryElements() {
   return {
@@ -124,8 +127,10 @@ export function createStoryController(els, options = {}) {
     if (!line) return complete(null);
 
     const ch = getCharacter(line.speaker);
-    els.portrait.textContent = ch.avatarGlyph;
+    renderPortraitInto(els.portrait, line.speaker, ch.avatarGlyph);
     els.portrait.style.setProperty('--char-accent', ch.accent);
+    els.portrait.classList.toggle('is-boss', BOSS_SPEAKERS.has(line.speaker));
+    els.portrait.classList.toggle('is-signal', line.speaker === 'signal');
     els.speakerName.textContent = ch.callsign;
     els.speakerName.style.color = ch.accent;
     els.speakerRole.textContent = ch.role;

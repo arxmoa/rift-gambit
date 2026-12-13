@@ -6,6 +6,7 @@ import { getCharacter, getPilotCharacter } from '../data/characters.js';
 import { getCurseById } from '../data/curses.js';
 import { getSectorTheme } from '../data/enemies.js';
 import { getFlawById, getQuirkById } from '../data/origin-pool.js';
+import { renderPortraitInto } from '../data/portraits.js';
 import { getRelicById } from '../data/relics.js';
 import { getMapChatter } from '../data/story-epilogues.js';
 
@@ -76,7 +77,7 @@ function renderStoryCard(container, run) {
   row.className = 'map-chatter-row';
   const glyph = document.createElement('span');
   glyph.className = 'chatter-glyph';
-  glyph.textContent = speaker.avatarGlyph;
+  renderPortraitInto(glyph, speaker.id, speaker.avatarGlyph);
   glyph.style.setProperty('--char-accent', speaker.accent);
 
   const textWrap = document.createElement('div');

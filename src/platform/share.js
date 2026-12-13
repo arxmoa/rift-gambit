@@ -1,259 +1,277 @@
-import { clampAscension } from '../core/endgame.js';
-import { sanitizeSeed } from '../core/rng.js';
-import { evaluateChronicleProfile, resolveRunEnding } from '../core/story.js';
 import { getChassisById } from '../data/chassis.js';
-import { getRelicById } from '../data/relics.js';
 import { getFlagLabel } from '../data/story-chains.js';
 
-export function buildChallengeUrl(seed, ascension = 0, baseHref = '') {
-  const cleanSeed = sanitizeSeed(seed) || 'RG-DEFAULT';
-  const asc = clampAscension(ascension);
+const TONE_COLORS = Object.freeze({
+  emerald: '#34d399',
+  amber: '#fbbf24',
+  violet: '#c084fc',
+  true: '#fde047',
+  defeat: '#fb7185',
+  neutral: '#38bdf8',
+});
+
+export function buildChallengeUrl(seed, ascension = 0, baseHref = null) {
+  const fallback = `https://arxmoa.github.io/rift-gambit/?seed=${encodeURIComponent(seed)}&asc=${ascension}`;
   const rawBase =
-    baseHref || (typeof window !== 'undefined' ? `${window.location.origin}${window.location.pathname}` : 'https://arxmoa.github.io/rift-gambit/');
-  const url = new URL(rawBase);
-  url.search = '';
-  url.hash = '';
-  url.searchParams.set('seed', cleanSeed);
-  if (asc > 0) url.searchParams.set('asc', String(asc));
-  return url.toString();
-}
-
-export async function copyChallengeLink(seed, ascension = 0) {
-  const url = buildChallengeUrl(seed, ascension);
-  if (typeof navigator !== 'undefined' && navigator.clipboard && navigator.clipboard.writeText) {
-    try {
-      await navigator.clipboard.writeText(url);
-      return { ok: true, url };
-    } catch {
-      // fallback below
-    }
-  }
-  if (typeof document !== 'undefined') {
-    const ta = document.createElement('textarea');
-    ta.value = url;
-    ta.style.position = 'fixed';
-    ta.style.opacity = '0';
-    document.body.appendChild(ta);
-    ta.select();
-    let ok = false;
-    try {
-      ok = document.execCommand('copy');
-    } catch {
-      ok = false;
-    }
-    document.body.removeChild(ta);
-    return { ok, url };
-  }
-  return { ok: false, url };
-}
-
-function wrapText(ctx, text, x, y, maxWidth, lineHeight, maxLines = 3) {
-  const words = String(text || '').split(/\s+/);
-  let line = '';
-  let drawn = 0;
-  for (const word of words) {
-    const testLine = line ? `${line} ${word}` : word;
-    if (ctx.measureText(testLine).width > maxWidth && line) {
-      ctx.fillText(line, x, y + drawn * lineHeight);
-      drawn += 1;
-      line = word;
-      if (drawn >= maxLines - 1) break;
-    } else {
-      line = testLine;
-    }
-  }
-  if (line && drawn < maxLines) {
-    ctx.fillText(line, x, y + drawn * lineHeight);
+    baseHref || (typeof window !== 'undefined' && window.location ? window.location.href : fallback);
+  try {
+    const url = new URL(rawBase);
+    url.searchParams.set('seed', seed);
+    if (ascension > 0) url.searchParams.set('asc', String(ascension));
+    else url.searchParams.delete('asc');
+    return url.toString();
+  } catch {
+    return fallback;
   }
 }
 
-export function renderResultPosterCanvas(run, endingOverride = null) {
-  const W = 720;
-  const H = 960;
+function drawRoundedRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+function drawStarPolygon(ctx, cx, cy, points, outerR, innerR) {
+  ctx.beginPath();
+  for (let i = 0; i < points * 2; i += 1) {
+    const r = i % 2 === 0 ? outerR : innerR;
+    const a = (Math.PI * i) / points - Math.PI * 0.5;
+    const x = cx + Math.cos(a) * r;
+    const y = cy + Math.sin(a) * r;
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.closePath();
+}
+
+function drawEndingCrest(ctx, cx, cy, ending, accent) {
+  ctx.save();
+  const glow = ctx.createRadialGradient(cx, cy, 8, cx, cy, 70);
+  glow.addColorStop(0, `${accent}44`);
+  glow.addColorStop(1, 'rgba(7, 10, 18, 0)');
+  ctx.fillStyle = glow;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 70, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = '#0c1426';
+  ctx.strokeStyle = accent;
+  ctx.lineWidth = 2.6;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 52, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  const id = ending?.id || 'ending-wanderer';
+  if (id === 'ending-true-weaver') {
+    const rings = [
+      [cx, cy - 12, '#34d399'],
+      [cx - 12, cy + 9, '#fbbf24'],
+      [cx + 12, cy + 9, '#c084fc'],
+    ];
+    for (const [rx, ry, col] of rings) {
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.arc(rx, ry, 18, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#fef08a';
+    drawStarPolygon(ctx, cx, cy + 1, 4, 21, 7);
+    ctx.fill();
+  } else if (id === 'ending-order-bastion') {
+    ctx.fillStyle = '#064e3b';
+    ctx.strokeStyle = '#34d399';
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - 30);
+    ctx.lineTo(cx + 24, cy - 20);
+    ctx.lineTo(cx + 20, cy + 10);
+    ctx.lineTo(cx, cy + 32);
+    ctx.lineTo(cx - 20, cy + 10);
+    ctx.lineTo(cx - 24, cy - 20);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#a7f3d0';
+    drawStarPolygon(ctx, cx, cy, 5, 16, 7);
+    ctx.fill();
+  } else if (id === 'ending-chaos-sovereign') {
+    ctx.fillStyle = '#f59e0b';
+    drawStarPolygon(ctx, cx, cy, 5, 32, 13);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(cx, cy, 8, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (id === 'ending-rift-avatar') {
+    ctx.strokeStyle = '#e879f9';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, 36, 13, -0.4, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = '#05020c';
+    ctx.strokeStyle = '#fde047';
+    ctx.beginPath();
+    ctx.arc(cx, cy, 17, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#c084fc';
+    ctx.beginPath();
+    ctx.arc(cx, cy, 6, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (id === 'ending-defeat' || ending?.tone === 'defeat') {
+    ctx.strokeStyle = '#fb7185';
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.moveTo(cx - 20, cy - 20);
+    ctx.lineTo(cx + 20, cy + 20);
+    ctx.moveTo(cx + 20, cy - 20);
+    ctx.lineTo(cx - 20, cy + 20);
+    ctx.stroke();
+  } else {
+    ctx.strokeStyle = '#7dd3fc';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 24, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = '#e0f2fe';
+    drawStarPolygon(ctx, cx, cy, 4, 32, 7);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+export async function renderRunPosterBlob(run, ending) {
+  if (typeof document === 'undefined') return null;
   const canvas = document.createElement('canvas');
-  canvas.width = W;
-  canvas.height = H;
+  canvas.width = 720;
+  canvas.height = 960;
   const ctx = canvas.getContext('2d');
-  const ending = endingOverride || resolveRunEnding(run);
-  const profile = evaluateChronicleProfile(run);
-  const chassis = getChassisById(run.pilot?.chassisId);
+  if (!ctx) return null;
 
-  const toneColor =
-    ending.tone === 'order'
-      ? '#22d3ee'
-      : ending.tone === 'chaos'
-        ? '#fbbf24'
-        : ending.tone === 'rift'
-          ? '#c084fc'
-          : ending.tone === 'true'
-            ? '#fde047'
-            : ending.tone === 'defeat'
-              ? '#fb7185'
-              : '#94a3b8';
+  const accent = TONE_COLORS[ending?.tone] || TONE_COLORS.neutral;
+  const ch = getChassisById(run.pilot?.chassisId);
 
-  const bg = ctx.createLinearGradient(0, 0, W, H);
-  bg.addColorStop(0, '#0f172a');
-  bg.addColorStop(0.55, '#070a12');
-  bg.addColorStop(1, '#090d1a');
-  ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, W, H);
+  const grad = ctx.createLinearGradient(0, 0, 720, 960);
+  grad.addColorStop(0, '#070a12');
+  grad.addColorStop(0.5, '#0e1628');
+  grad.addColorStop(1, '#070a12');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 720, 960);
 
-  ctx.strokeStyle = 'rgba(56, 189, 248, 0.08)';
-  ctx.lineWidth = 1;
-  for (let x = 36; x < W; x += 48) {
-    ctx.beginPath();
-    ctx.moveTo(x, 24);
-    ctx.lineTo(x, H - 24);
-    ctx.stroke();
-  }
-  for (let y = 36; y < H; y += 48) {
-    ctx.beginPath();
-    ctx.moveTo(24, y);
-    ctx.lineTo(W - 24, y);
-    ctx.stroke();
-  }
+  ctx.strokeStyle = 'rgba(148, 163, 184, 0.24)';
+  ctx.lineWidth = 2;
+  drawRoundedRect(ctx, 28, 28, 664, 904, 24);
+  ctx.stroke();
 
-  ctx.strokeStyle = toneColor;
-  ctx.lineWidth = 3;
-  ctx.strokeRect(24, 24, W - 48, H - 48);
-
-  ctx.fillStyle = toneColor;
+  ctx.fillStyle = '#22d3ee';
   ctx.font = '800 18px monospace';
-  ctx.fillText(`RIFT GAMBIT // ${ending.code} // A${run.ascension || 0}`, 52, 78);
+  ctx.fillText(`RIFT GAMBIT v1.0 // ${ending?.code || 'RUN'}`, 56, 76);
 
-  ctx.fillStyle = '#f8fafc';
+  drawEndingCrest(ctx, 360, 168, ending, accent);
+
+  ctx.textAlign = 'center';
+  ctx.fillStyle = accent;
   ctx.font = '900 40px sans-serif';
-  ctx.fillText(ending.title, 52, 136);
+  ctx.fillText(ending?.title || 'CHRONICLE LOG', 360, 266);
 
   ctx.fillStyle = '#cbd5e1';
-  ctx.font = '600 19px sans-serif';
-  wrapText(ctx, ending.subtitle, 52, 174, W - 104, 28, 2);
+  ctx.font = '600 20px sans-serif';
+  ctx.fillText(ending?.subtitle || '', 360, 302);
+  ctx.textAlign = 'left';
 
-  // Pilot & Seed Banner
-  ctx.fillStyle = 'rgba(16, 23, 40, 0.92)';
-  ctx.fillRect(52, 224, W - 104, 88);
-  ctx.strokeStyle = 'rgba(148, 163, 184, 0.28)';
-  ctx.lineWidth = 1.5;
-  ctx.strokeRect(52, 224, W - 104, 88);
-
-  ctx.fillStyle = '#94a3b8';
-  ctx.font = '700 14px monospace';
-  ctx.fillText('PILOT CHASSIS', 74, 254);
-  ctx.fillText('RUN SEED', 390, 254);
-
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+  drawRoundedRect(ctx, 56, 332, 608, 70, 14);
+  ctx.fill();
   ctx.fillStyle = '#f8fafc';
-  ctx.font = '800 24px sans-serif';
-  ctx.fillText(`${chassis ? chassis.name : '-'} (${run.pilot?.originGrade || '-'}급)`, 74, 290);
-  ctx.fillStyle = toneColor;
-  ctx.font = '800 24px monospace';
-  ctx.fillText(run.seed, 390, 290);
+  ctx.font = '800 20px monospace';
+  const ascText = run.storyMode ? 'STORY' : `A${run.ascension || 0}`;
+  const reach = run.endless ? `ABYSS D${run.endlessDepth}` : `SECTOR ${run.sector}-${run.floor}`;
+  ctx.fillText(`SEED ${run.seed}  ·  ${ascText}  ·  ${reach}`, 80, 374);
 
-  // 6 Stat Cards
-  const reach = run.endless ? `심연 D${run.endlessDepth} (S${run.sector}-${run.floor})` : `S${run.sector}-${run.floor}`;
   const stats = [
-    ['도달 구간', reach],
-    ['교전 / 턴', `${run.stats?.battlesWon || 0}승 · ${run.stats?.turns || 0}턴`],
-    ['PERFECT / 도탄', `${run.stats?.perfectTimings || 0} / ${run.stats?.bankShots || 0}`],
+    ['기체 / 등급', `${ch ? ch.name : '-'} (${run.pilot?.originGrade || '-'}급)`],
+    ['교전 / 총 턴', `${run.stats?.battlesWon || 0}승 / ${run.stats?.turns || 0}턴`],
+    ['Perfect / 도탄', `${run.stats?.perfectTimings || 0}회 / ${run.stats?.bankShots || 0}회`],
     ['확률 도박', `${run.stats?.gambitsWon || 0}승 ${run.stats?.gambitsLost || 0}패`],
     ['성향 (질/혼/심)', `${run.alignment?.order || 0} / ${run.alignment?.chaos || 0} / ${run.alignment?.rift || 0}`],
-    ['보유 덱 / 유물', `${(run.deck || []).length}장 · ${(run.relics || []).length}종`],
+    ['보유 유물', `${(run.relics || []).length}종`],
   ];
 
   stats.forEach(([k, v], i) => {
     const col = i % 2;
     const row = Math.floor(i / 2);
-    const x = 52 + col * 316;
-    const y = 336 + row * 94;
-    ctx.fillStyle = 'rgba(23, 33, 56, 0.85)';
-    ctx.fillRect(x, y, 300, 78);
-    ctx.strokeStyle = 'rgba(148, 163, 184, 0.2)';
-    ctx.strokeRect(x, y, 300, 78);
+    const x = 56 + col * 312;
+    const y = 424 + row * 102;
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
+    drawRoundedRect(ctx, x, y, 296, 86, 12);
+    ctx.fill();
     ctx.fillStyle = '#94a3b8';
-    ctx.font = '700 13px sans-serif';
-    ctx.fillText(k, x + 18, y + 28);
+    ctx.font = '700 15px sans-serif';
+    ctx.fillText(k, x + 18, y + 32);
     ctx.fillStyle = '#f8fafc';
-    ctx.font = '800 22px monospace';
-    ctx.fillText(v, x + 18, y + 58);
+    ctx.font = '800 21px sans-serif';
+    ctx.fillText(v, x + 18, y + 66);
   });
 
-  // Relics & Story Arcs
-  ctx.fillStyle = toneColor;
-  ctx.font = '800 15px sans-serif';
-  ctx.fillText('보유 유물 & 연쇄 크로니클', 52, 654);
-
-  const relicNames = (run.relics || []).map((id) => getRelicById(id)?.name || id);
-  const arcNames = profile.storyArcFlags.map((f) => getFlagLabel(f));
-
-  ctx.fillStyle = '#e2e8f0';
-  ctx.font = '600 16px sans-serif';
-  wrapText(
-    ctx,
-    relicNames.length ? `유물: ${relicNames.slice(0, 8).join(', ')}` : '유물: 없음',
-    52,
-    686,
-    W - 104,
-    24,
-    2
-  );
-  ctx.fillStyle = '#ddd6fe';
-  wrapText(
-    ctx,
-    arcNames.length ? `연쇄 결말: ${arcNames.slice(0, 5).join(' · ')}` : '연쇄 결말: 기록 없음',
-    52,
-    746,
-    W - 104,
-    24,
-    2
-  );
-
-  // Epilogue quote
-  ctx.fillStyle = 'rgba(16, 23, 40, 0.85)';
-  ctx.fillRect(52, 804, W - 104, 84);
-  ctx.fillStyle = '#cbd5e1';
-  ctx.font = '500 15px sans-serif';
-  wrapText(ctx, ending.epilogue, 68, 834, W - 136, 22, 3);
+  const arcFlags = (run.storyFlags || []).filter((f) => f.startsWith('arc_')).slice(0, 4);
+  if (arcFlags.length > 0) {
+    ctx.fillStyle = '#a78bfa';
+    ctx.font = '700 17px sans-serif';
+    ctx.fillText(`연쇄 스토리: ${arcFlags.map((f) => getFlagLabel(f)).join(' · ')}`, 56, 774);
+  }
 
   ctx.fillStyle = '#64748b';
-  ctx.font = '700 14px monospace';
-  ctx.fillText(`CHALLENGE: ?seed=${run.seed}${run.ascension ? `&asc=${run.ascension}` : ''}`, 52, 918);
+  ctx.font = '600 16px monospace';
+  ctx.fillText('CHALLENGE LINK: arxmoa.github.io/rift-gambit', 56, 896);
 
-  return canvas;
+  return new Promise((resolve) => canvas.toBlob((blob) => resolve(blob), 'image/png'));
 }
 
-export async function shareOrDownloadPoster(run, endingOverride = null) {
-  const canvas = renderResultPosterCanvas(run, endingOverride);
-  const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
-  if (!blob) return { ok: false, mode: 'error' };
+export async function shareOrDownloadPoster(run, ending) {
+  const blob = await renderRunPosterBlob(run, ending);
+  if (!blob) return { ok: false, mode: 'unsupported' };
+  const fileName = `rift-gambit-${run.seed}.png`;
 
-  const filename = `rift-gambit-${run.seed}.png`;
-  const file = typeof File !== 'undefined' ? new File([blob], filename, { type: 'image/png' }) : null;
-
-  if (
-    file &&
-    typeof navigator !== 'undefined' &&
-    typeof navigator.share === 'function' &&
-    typeof navigator.canShare === 'function' &&
-    navigator.canShare({ files: [file] })
-  ) {
-    try {
+  try {
+    const file = new File([blob], fileName, { type: 'image/png' });
+    if (typeof navigator !== 'undefined' && navigator.canShare && navigator.canShare({ files: [file] })) {
       await navigator.share({
-        title: `RIFT GAMBIT — ${run.seed}`,
-        text: `시드 ${run.seed} (A${run.ascension || 0}) 기록에 도전해보세요!`,
+        title: `RIFT GAMBIT · ${ending.title}`,
+        text: `SEED ${run.seed} (${ending.code}) 기록 공유`,
         files: [file],
       });
       return { ok: true, mode: 'share' };
-    } catch {
-      // User cancelled or share failed; fall through to download
     }
+  } catch {
+    // fallback to download
   }
 
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = filename;
+  a.download = fileName;
   document.body.appendChild(a);
   a.click();
-  document.body.removeChild(a);
-  setTimeout(() => URL.revokeObjectURL(url), 1500);
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
   return { ok: true, mode: 'download' };
+}
+
+export async function copyChallengeLink(seed, ascension = 0) {
+  const url = buildChallengeUrl(seed, ascension);
+  try {
+    if (typeof navigator !== 'undefined' && navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(url);
+      return { ok: true, url };
+    }
+  } catch {
+    // ignore clipboard failure
+  }
+  return { ok: false, url };
 }

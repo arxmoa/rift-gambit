@@ -1,6 +1,7 @@
 import { getPilotCharacter } from '../data/characters.js';
 import { CHASSIS_LIST, getChassisById } from '../data/chassis.js';
 import { getFlawById, getQuirkById } from '../data/origin-pool.js';
+import { renderPortraitInto } from '../data/portraits.js';
 
 export function getOriginElements() {
   return {
@@ -31,7 +32,7 @@ export function renderOriginScreen(els, draft, options = {}) {
   const pilot = getPilotCharacter(chassis.id);
 
   els.originScreen.hidden = false;
-  els.seedLabel.textContent = storyMode ? `스토리 모드 · 주인공 선택` : `SEED ${draft.seed} · A${draft.ascension || 0}`;
+  els.seedLabel.textContent = storyMode ? '스토리 모드 · 주인공 선택' : `SEED ${draft.seed} · A${draft.ascension || 0}`;
   els.gradeBadge.textContent = `${draft.grade}급`;
   els.gradeBadge.className = `grade-badge grade-${draft.grade}`;
 
@@ -40,7 +41,10 @@ export function renderOriginScreen(els, draft, options = {}) {
     const pc = getPilotCharacter(ch.id);
     const btn = makeEl('button', `chassis-tab ${ch.id === chassis.id ? 'is-active' : ''}`.trim());
     btn.type = 'button';
-    btn.appendChild(makeEl('strong', '', `${pc.avatarGlyph} ${pc.pilotName}`));
+    const miniAvatar = makeEl('span', 'pilot-tab-avatar');
+    renderPortraitInto(miniAvatar, pc.id, pc.avatarGlyph);
+    btn.appendChild(miniAvatar);
+    btn.appendChild(makeEl('strong', '', pc.pilotName));
     btn.appendChild(makeEl('span', '', ch.name));
     btn.addEventListener('click', () => {
       if (typeof onSelectChassis === 'function') onSelectChassis(ch.id);
@@ -50,10 +54,19 @@ export function renderOriginScreen(els, draft, options = {}) {
 
   els.chassisDesc.innerHTML = '';
   const storyBox = makeEl('div', 'pilot-story-box');
+  const topRow = makeEl('div', 'pilot-story-top');
+  const avatar = makeEl('div', 'pilot-story-avatar');
+  renderPortraitInto(avatar, pilot.id, pilot.avatarGlyph);
+
+  const info = makeEl('div', 'pilot-story-info');
   const head = makeEl('div', 'pilot-story-head');
-  head.appendChild(makeEl('span', '', `${pilot.avatarGlyph} ${pilot.callsign} — ${pilot.role}`));
-  storyBox.appendChild(head);
-  storyBox.appendChild(makeEl('div', 'pilot-story-quote', pilot.tagline));
+  head.appendChild(makeEl('span', '', `${pilot.callsign} — ${pilot.role}`));
+  info.appendChild(head);
+  info.appendChild(makeEl('div', 'pilot-story-quote', pilot.tagline));
+
+  topRow.appendChild(avatar);
+  topRow.appendChild(info);
+  storyBox.appendChild(topRow);
   storyBox.appendChild(makeEl('div', 'pilot-story-bio', pilot.backstory));
   storyBox.appendChild(makeEl('div', 'pilot-story-bio', `핵심 강점: ${pilot.simpleTrait}`));
   els.chassisDesc.appendChild(storyBox);
