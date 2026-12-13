@@ -4,12 +4,12 @@ Compact index of files, responsibilities, and coupled files for coding and audit
 
 | Path | Responsibility | Read Together When Changing |
 |---|---|---|
-| `index.html` | App shell: Title, Codex, Origin, Map, Node, Battle, Guide & Onboarding modals | `src/ui/*`, `scripts/verify.mjs` |
+| `index.html` | App shell: Title, Codex, Origin, Map, Node, Compact Battle Cockpit, Guide & Onboarding modals | `src/ui/*`, `scripts/verify.mjs` |
 | `manifest.webmanifest` | PWA metadata and vector icon declaration | `assets/icon.svg`, `sw.js` |
 | `sw.js` | Offline cache lifecycle with timeout and normalized navigation fallback | `index.html`, `src/platform/pwa.js`, `scripts/verify.mjs` |
 | `assets/icon.svg` | Single source of truth vector app icon (`128x128`) | `manifest.webmanifest`, `index.html` |
 | `styles/*.css` | `tokens`, `layout`, `origin`, `battle`, `map`, `codex`, `guide`, `onboarding` (all <=300 lines) | `index.html`, `src/ui/*` |
-| `src/main.js` | Entry wiring, Onboarding/Guide/Codex/Origin/Map/Node/Battle routing | `src/core/*`, `src/platform/*`, `src/ui/*` |
+| `src/main.js` | Entry wiring, Onboarding/Guide/Codex/Origin/Map/Node/Battle routing (`animateEnemyTurn: true`) | `src/core/*`, `src/platform/*`, `src/ui/*` |
 | `src/core/rng.js` | Pure deterministic Mulberry32 PRNG with isolated named streams | `tests/core.test.mjs`, `src/core/*` |
 | `src/core/run-state.js` | Canonical `RunState` v1 schema, FSM transitions, Ascension & Endless fields | `src/core/*` |
 | `src/core/hooks.js` | Priority-ordered hook pipeline for quirks, relics, and curses | `src/core/hook-sources.js`, `tests/core.test.mjs` |
@@ -29,15 +29,17 @@ Compact index of files, responsibilities, and coupled files for coding and audit
 | `src/data/curses.js` | 8 hook-driven curses with purge costs and penalty hooks | `src/core/hook-sources.js`, `src/core/shop.js` |
 | `src/data/chassis.js` | 3 playable chassis specs (Ronin, Volt, Aegis), variance bounds, starter decks | `src/core/origin.js`, `src/data/cards.js` |
 | `src/data/origin-pool.js` | Weighted quirks (10), flaws (6), and Neow-style starting pacts (6) | `src/core/origin.js`, `src/core/hook-sources.js` |
-| `src/data/enemies.js` | 12 enemy archetypes, 3 sector bosses, 3 hazard gimmick specs | `src/data/encounters.js`, `src/battle/*` |
+| `src/data/enemies.js` | 12 enemy archetypes, 3 capital-ship bosses (`radius 30-33`), `shipClass`, 3 hazard specs | `src/battle/enemy-ships.js`, `tests/visual-anim.test.mjs` |
 | `src/data/encounters.js` | 3 sector themes, rotating Endless support, 9 normal / 3 elite / 3 boss fights | `src/data/enemies.js`, `src/battle/setup.js` |
 | `src/data/endings.js` | 5 victory multi-endings (`END-01`~`END-05`) & defeat epilogue | `src/core/story.js`, `src/ui/node-view.js` |
 | `src/data/events*.js` | 15 standalone `?` events (`events-a`, `events-b`, `events`) | `src/core/gambit.js` |
 | `src/data/story-chains*.js` | 10 branching story chains (30 prelude/sequel events) + Korean flag labels | `src/core/story.js` |
 | `src/data/guide*.js` | In-game Tactical Guide: basics, glossary, effects, 7 synergies, tips, live 90-item lookup | `src/ui/guide-view.js`, `tests/guide.test.mjs` |
+| `src/battle/ships.js` | Starfield orbital background & 3-chassis vector starship renderer (`ronin`/`volt`/`aegis`) | `src/battle/renderer.js`, `src/battle/enemy-ships.js` |
+| `src/battle/enemy-ships.js` | Aim-rotating enemy starships, elite rank aura, and capital-ship boss renderer | `src/battle/renderer.js`, `src/data/enemies.js` |
 | `src/battle/tooltips.js` | Pure Korean intent formatter, threat summary, slingshot damage estimator & keyword tooltips | `src/ui/battle-hud.js`, `src/battle/enemy-turn.js`, `tests/battle-tooltips.test.mjs` |
-| `src/battle/*` | Battle setup, engine, deck, timing, card-actions, hazards, physics, FX/SFX queue, renderer | `src/ui/battle-view.js`, `tests/battle.test.mjs` |
+| `src/battle/*` | Battle setup, engine, sequential enemy-turn, deck, timing, card-actions, hazards, physics, beam FX, renderer | `src/ui/battle-view.js`, `tests/visual-anim.test.mjs` |
 | `src/platform/*` | `storage.js`, `pwa.js`, `audio.js`, `share.js` | `src/main.js`, `sw.js` |
 | `src/ui/*` | DOM views: `shell`, `codex`, `guide`, `onboarding`, `origin`, `map`, `node`, `event-shop`, `battle-hud`, `battle` | `index.html`, `src/main.js` |
 | `scripts/verify.mjs` | Static guard: JS syntax, 300-line budget, SW assets, DOM IDs | `index.html`, `sw.js`, `src/**` |
-| `tests/*.test.mjs` | 13 Node test suites (`core`..`codex-share`, `guide`, `battle-tooltips`, `onboarding`) | `src/**` |
+| `tests/*.test.mjs` | 14 Node test suites (`core`..`onboarding`, `visual-anim`) | `src/**` |

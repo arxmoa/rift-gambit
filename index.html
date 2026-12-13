@@ -163,7 +163,7 @@
       <div class="battle-hud-top">
         <div>
           <div id="battle-title" class="battle-title">전술 교전</div>
-          <div id="battle-piles" class="battle-piles">뽑을덱 0 · 버림 0 · 제외 0</div>
+          <div id="battle-piles" class="battle-piles">뽑 0 · 버 0 · 제 0</div>
         </div>
         <div class="header-actions-inline">
           <button id="btn-battle-guide" class="btn-guide-mini" type="button">? 가이드</button>
@@ -173,18 +173,23 @@
 
       <div id="battle-mutation-banner" class="battle-mutation-banner" hidden></div>
 
-      <div class="battle-status-row">
-        <div class="battle-vitals">
-          <span id="battle-hp">체력 60/60</span>
-          <span id="battle-shield" class="battle-shield-pill">방어 0</span>
+      <div class="battle-cockpit-card">
+        <div class="battle-status-row">
+          <div class="battle-vitals">
+            <div class="hp-gauge" aria-label="기체 체력">
+              <div id="battle-hp-fill" class="hp-gauge-fill"></div>
+              <span id="battle-hp" class="hp-gauge-text">60/60</span>
+            </div>
+            <span id="battle-shield" class="battle-shield-pill">🛡 0</span>
+          </div>
+          <div id="battle-ap" class="ap-bar" aria-label="행동력 에너지"></div>
         </div>
-        <div id="battle-ap" class="ap-bar" aria-label="행동력 에너지"></div>
+        <div id="battle-intent-bar" class="battle-intent-bar" aria-live="polite"></div>
       </div>
-
-      <div id="battle-intent-bar" class="battle-intent-bar" aria-live="polite"></div>
 
       <div class="arena-wrap">
         <canvas id="battle-canvas" aria-label="전술 아레나"></canvas>
+        <div id="battle-log" class="battle-log">카드를 탭하거나 아레나를 드래그해 출격하세요.</div>
         <div id="battle-result-box" class="battle-result-box" hidden>
           <div id="battle-result-title" class="battle-result-title">교전 승리!</div>
           <div id="battle-result-meta" class="battle-result-meta"></div>
@@ -192,7 +197,6 @@
         </div>
       </div>
 
-      <div id="battle-log" class="battle-log">카드를 탭하거나 아레나를 드래그해 출격하세요.</div>
       <div id="battle-card-tip" class="battle-card-tip" hidden></div>
       <div id="battle-hand" class="battle-hand" aria-label="전술 핸드 카드"></div>
 

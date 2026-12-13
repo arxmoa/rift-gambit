@@ -64,6 +64,8 @@
     './src/battle/setup.js',
     './src/battle/fx.js',
     './src/battle/fx-renderer.js',
+    './src/battle/ships.js',
+    './src/battle/enemy-ships.js',
     './src/battle/physics.js',
     './src/battle/resolver.js',
     './src/battle/engine.js',

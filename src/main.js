@@ -177,7 +177,14 @@ function routeActiveRun() {
     return;
   }
   if (activeRun.phase === PHASES.BATTLE) {
-    battleController.start(createBattleState(activeRun, { timingAssist: prefs.timingAssist, strictDeck: true, nodeType: activeRun.activeNodeType || 'battle' }));
+    battleController.start(
+      createBattleState(activeRun, {
+        timingAssist: prefs.timingAssist,
+        strictDeck: true,
+        animateEnemyTurn: true,
+        nodeType: activeRun.activeNodeType || 'battle',
+      })
+    );
     return;
   }
   if (activeRun.phase === PHASES.REWARD && activeRun.pendingReward) {
