@@ -18,30 +18,18 @@ export function grantVoltPerfectEnergy(state) {
 export function computeAimShotPreview(state, dirX, dirY, cardDef) {
   const p = state.player;
   const len = Math.hypot(dirX, dirY) || 1;
-  const nx = dirX / len;
-  const ny = dirY / len;
-  const endX = clamp(p.x + nx * 460, ARENA.pad, ARENA.width - ARENA.pad);
-  const endY = clamp(p.y + ny * 460, ARENA.pad, ARENA.height - ARENA.pad);
+  const endX = clamp(p.x + (dirX / len) * 460, ARENA.pad, ARENA.width - ARENA.pad);
+  const endY = clamp(p.y + (dirY / len) * 460, ARENA.pad, ARENA.height - ARENA.pad);
   const pierce = cardDef?.params?.pierce || 1;
 
-  const hits = [];
-  for (const e of state.enemies) {
-    if (e.hp <= 0) continue;
-    const hitR = e.radius + 10;
-    if (distToSegmentSq(e.x, e.y, p.x, p.y, endX, endY) <= hitR * hitR) {
-      hits.push({ id: e.id, dist: Math.hypot(e.x - p.x, e.y - p.y) });
-    }
-  }
-  hits.sort((a, b) => a.dist - b.dist);
+  const hits = state.enemies
+    .filter((e) => e.hp > 0 && distToSegmentSq(e.x, e.y, p.x, p.y, endX, endY) <= (e.radius + 10) ** 2)
+    .map((e) => ({ id: e.id, dist: Math.hypot(e.x - p.x, e.y - p.y) }))
+    .sort((a, b) => a.dist - b.dist);
 
-  const lockedHazardIds = [];
-  for (const h of state.hazards) {
-    if (!h.alive) continue;
-    const hitR = h.radius + 10;
-    if (distToSegmentSq(h.x, h.y, p.x, p.y, endX, endY) <= hitR * hitR) {
-      lockedHazardIds.push(h.id);
-    }
-  }
+  const lockedHazardIds = state.hazards
+    .filter((h) => h.alive && distToSegmentSq(h.x, h.y, p.x, p.y, endX, endY) <= (h.radius + 10) ** 2)
+    .map((h) => h.id);
 
   return {
     points: [{ x: p.x, y: p.y }, { x: endX, y: endY }],
@@ -53,16 +41,13 @@ export function computeAimShotPreview(state, dirX, dirY, cardDef) {
 
 function dealAoeDamage(state, amount, tag = '광역') {
   if (!amount || amount <= 0) return;
-  for (const e of state.enemies) {
-    if (e.hp > 0) dealDamageToEnemy(state, e, amount, tag);
-  }
+  for (const e of state.enemies) if (e.hp > 0) dealDamageToEnemy(state, e, amount, tag);
 }
 
 export function playInstantCard(state, cardUid) {
   if (state.phase !== 'PLAYER_TURN') return false;
   const inst = findCardInHand(state.deck, cardUid);
-  if (!inst) return false;
-  const card = getCardById(inst.cardId);
+  const card = inst ? getCardById(inst.cardId) : null;
   if (!card || card.exec !== 'instant' || state.player.energy < card.cost) return false;
 
   const p = state.player;
@@ -70,14 +55,10 @@ export function playInstantCard(state, cardUid) {
   p.energy -= card.cost;
   removeCardFromHand(state.deck, cardUid, Boolean(card.exhaust));
 
-  if (pm.loseHp) {
-    p.hp = Math.max(1, p.hp - pm.loseHp);
-    addPopup(state, p.x, p.y - 16, `체력 -${pm.loseHp}`, '#fb7185', 13);
-  }
+  if (pm.loseHp) { p.hp = Math.max(1, p.hp - pm.loseHp); addPopup(state, p.x, p.y - 16, `체력 -${pm.loseHp}`, '#fb7185', 13); }
   if (pm.heal) {
-    const nextHp = Math.min(p.maxHp, p.hp + pm.heal);
-    const actual = nextHp - p.hp;
-    p.hp = nextHp;
+    const actual = Math.min(p.maxHp, p.hp + pm.heal) - p.hp;
+    p.hp += actual;
     if (actual > 0) addPopup(state, p.x, p.y - 32, `회복 +${actual}`, '#4ade80', 13);
   }
   if (pm.shield) {
@@ -86,28 +67,17 @@ export function playInstantCard(state, cardUid) {
     addPopup(state, p.x, p.y - 20, `방어 +${pm.shield}`, '#34d399', 13);
     queueSound(state, 'guard');
   }
-  if (pm.energyGain) {
-    p.energy += pm.energyGain;
-    addPopup(state, p.x, p.y - 34, `+${pm.energyGain} AP`, '#fbbf24', 13);
-  }
-  if (pm.luckGain) {
-    state.luck += pm.luckGain;
-    addPopup(state, p.x, p.y - 30, `행운 +${pm.luckGain}`, '#a78bfa', 13);
-  }
+  if (pm.energyGain) { p.energy += pm.energyGain; addPopup(state, p.x, p.y - 34, `+${pm.energyGain} AP`, '#fbbf24', 13); }
+  if (pm.luckGain) { state.luck += pm.luckGain; addPopup(state, p.x, p.y - 30, `행운 +${pm.luckGain}`, '#a78bfa', 13); }
   if (pm.nextDashBonus) state.turnFlags.nextDashBonus += pm.nextDashBonus;
   if (pm.collisionShieldBonus) state.turnFlags.collisionShieldBonus += pm.collisionShieldBonus;
   if (pm.collisionDamageBonus) state.turnFlags.collisionDamageBonus += pm.collisionDamageBonus;
   if (pm.draw) drawCards(state.deck, pm.draw, state.rng);
+  if (pm.markAll) for (const e of state.enemies) if (e.hp > 0) e.mark = Math.max(e.mark || 0, pm.markAll);
 
-  if (pm.markAll) {
-    for (const e of state.enemies) {
-      if (e.hp > 0) e.mark = Math.max(e.mark || 0, pm.markAll);
-    }
-  }
   if (pm.shieldRatioDamage && p.shield > 0) {
-    const dmg = Math.max(2, Math.round(p.shield * pm.shieldRatioDamage));
     addRing(state, p.x, p.y, 170, '#34d399', 4);
-    dealAoeDamage(state, dmg, '방패충격');
+    dealAoeDamage(state, Math.max(2, Math.round(p.shield * pm.shieldRatioDamage)), '방패충격');
     queueSound(state, 'collision');
   }
 
@@ -124,9 +94,7 @@ export function playInstantCard(state, cardUid) {
       e.x = clamp(e.x + (dx / dist) * pull, ARENA.pad + e.radius, ARENA.width - ARENA.pad - e.radius);
       e.y = clamp(e.y + (dy / dist) * pull, ARENA.pad + e.radius, ARENA.height - ARENA.pad - e.radius);
       if (pm.aoeDamage) dealDamageToEnemy(state, e, pm.aoeDamage, '수렴');
-      if (Math.hypot(e.x - cx, e.y - cy) <= (pm.vulnerableCenterRadius || 115)) {
-        e.vulnerable = (e.vulnerable || 0) + 3;
-      }
+      if (Math.hypot(e.x - cx, e.y - cy) <= (pm.vulnerableCenterRadius || 115)) e.vulnerable = (e.vulnerable || 0) + 3;
     }
     queueSound(state, 'collision');
   } else if (pm.aoeDamage) {
@@ -165,7 +133,6 @@ export function playInstantCard(state, cardUid) {
     logBattle(state, `전투 승리! +${state.creditsReward} 크레딧 획득`);
     return true;
   }
-
   if (!findCardInHand(state.deck, state.selectedCardUid)) {
     state.selectedCardUid = pickFirstActionCardUid(state.deck, state.player.energy);
   }
@@ -175,8 +142,7 @@ export function playInstantCard(state, cardUid) {
 export function fireAimShotCard(state, cardUid, dirX, dirY, hazardHook) {
   if (state.phase !== 'PLAYER_TURN') return false;
   const inst = findCardInHand(state.deck, cardUid);
-  if (!inst) return false;
-  const card = getCardById(inst.cardId);
+  const card = inst ? getCardById(inst.cardId) : null;
   if (!card || card.exec !== 'aim-shot' || state.player.energy < card.cost) return false;
 
   const p = state.player;
@@ -189,11 +155,7 @@ export function fireAimShotCard(state, cardUid, dirX, dirY, hazardHook) {
   p.energy -= card.cost;
   p.angle = ang;
   removeCardFromHand(state.deck, cardUid, Boolean(card.exhaust));
-
-  if (pm.shieldGain) {
-    p.shield += pm.shieldGain;
-    addPopup(state, p.x, p.y - 22, `방어 +${pm.shieldGain}`, '#34d399', 13);
-  }
+  if (pm.shieldGain) { p.shield += pm.shieldGain; addPopup(state, p.x, p.y - 22, `방어 +${pm.shieldGain}`, '#34d399', 13); }
 
   const endX = clamp(p.x + nx * 460, ARENA.pad, ARENA.width - ARENA.pad);
   const endY = clamp(p.y + ny * 460, ARENA.pad, ARENA.height - ARENA.pad);
@@ -202,9 +164,8 @@ export function fireAimShotCard(state, cardUid, dirX, dirY, hazardHook) {
   queueSound(state, 'hit');
 
   const candidates = state.enemies
-    .filter((e) => e.hp > 0 && distToSegmentSq(e.x, e.y, p.x, p.y, endX, endY) <= Math.pow(e.radius + 10, 2))
+    .filter((e) => e.hp > 0 && distToSegmentSq(e.x, e.y, p.x, p.y, endX, endY) <= (e.radius + 10) ** 2)
     .sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y));
-
   const primaryTargets = candidates.slice(0, pm.pierce || 1);
   const overflowTarget = candidates[pm.pierce || 1] || null;
 
@@ -229,10 +190,7 @@ export function fireAimShotCard(state, cardUid, dirX, dirY, hazardHook) {
   }
 
   for (const h of state.hazards) {
-    if (!h.alive) continue;
-    if (distToSegmentSq(h.x, h.y, p.x, p.y, endX, endY) <= Math.pow(h.radius + 10, 2)) {
-      hazardHook(state, h);
-    }
+    if (h.alive && distToSegmentSq(h.x, h.y, p.x, p.y, endX, endY) <= (h.radius + 10) ** 2) hazardHook(state, h);
   }
 
   state.phase = 'ANIMATING';
@@ -245,16 +203,9 @@ export function fireAimShotCard(state, cardUid, dirX, dirY, hazardHook) {
       x: firstHit.x,
       y: firstHit.y,
       windowMs: state.perfectWindowMs,
-      payload: {
-        cardId: card.id,
-        targetId: firstHit.id,
-        overflowTargetId: overflowTarget ? overflowTarget.id : null,
-        dirX: nx,
-        dirY: ny,
-      },
+      payload: { cardId: card.id, targetId: firstHit.id, overflowTargetId: overflowTarget?.id || null, dirX: nx, dirY: ny },
     });
   }
-
   if (!findCardInHand(state.deck, state.selectedCardUid)) {
     state.selectedCardUid = pickFirstActionCardUid(state.deck, state.player.energy);
   }
@@ -267,8 +218,7 @@ export function applyStrikePerfectBonus(state, timing) {
   const card = getCardById(payload.cardId);
   if (!card || !card.perfect) return;
 
-  const hookRes = runHook(HOOK_EVENTS.ON_PERFECT_TIMING, { bonusMult: 1 }, state.hookSources);
-  const mult = hookRes.payload.bonusMult || 1;
+  const mult = runHook(HOOK_EVENTS.ON_PERFECT_TIMING, { bonusMult: 1 }, state.hookSources).payload.bonusMult || 1;
   const pf = card.perfect;
   const target = state.enemies.find((e) => e.id === payload.targetId);
 
@@ -280,32 +230,24 @@ export function applyStrikePerfectBonus(state, timing) {
   queueSound(state, 'perfect');
 
   if (pf.damageMultBonus && target && target.hp > 0) {
-    const extra = Math.max(2, Math.round(state.player.baseDashDamage * pf.damageMultBonus * mult));
-    dealDamageToEnemy(state, target, extra, '치명');
+    dealDamageToEnemy(state, target, Math.max(2, Math.round(state.player.baseDashDamage * pf.damageMultBonus * mult)), '치명');
   }
   if (pf.knockbackBonus && target && target.hp > 0) {
     const ang = payload.dashAngle ?? state.player.angle;
-    target.vx += Math.cos(ang) * (PHYSICS.playerKnockback * pf.knockbackBonus / target.mass);
-    target.vy += Math.sin(ang) * (PHYSICS.playerKnockback * pf.knockbackBonus / target.mass);
+    target.vx += Math.cos(ang) * ((PHYSICS.playerKnockback * pf.knockbackBonus) / target.mass);
+    target.vy += Math.sin(ang) * ((PHYSICS.playerKnockback * pf.knockbackBonus) / target.mass);
   }
   if (pf.shieldOnHit) {
     const gain = Math.round(pf.shieldOnHit * mult);
     state.player.shield += gain;
     addPopup(state, state.player.x, state.player.y - 24, `방어 +${gain}`, '#34d399', 13);
   }
-  if (pf.energyGain) {
-    state.player.energy += pf.energyGain;
-    addPopup(state, state.player.x, state.player.y - 36, `+${pf.energyGain} AP`, '#fbbf24', 13);
-  }
+  if (pf.energyGain) { state.player.energy += pf.energyGain; addPopup(state, state.player.x, state.player.y - 36, `+${pf.energyGain} AP`, '#fbbf24', 13); }
   if (pf.draw) drawCards(state.deck, pf.draw, state.rng);
-  if (pf.bounceBonusAdd && state.activeAction) {
-    state.activeAction.bounceBonusAdd = (state.activeAction.bounceBonusAdd || 0) + pf.bounceBonusAdd * mult;
-  }
+  if (pf.bounceBonusAdd && state.activeAction) state.activeAction.bounceBonusAdd = (state.activeAction.bounceBonusAdd || 0) + pf.bounceBonusAdd * mult;
   if (pf.collisionDamageBonus) state.turnFlags.collisionDamageBonus += Math.round(pf.collisionDamageBonus * mult);
   if (pf.drawPerBounce && state.activeAction) state.activeAction.drawPerBounce = pf.drawPerBounce;
-  if (pf.echoBlastDamage && state.activeAction) {
-    state.activeAction.echoBlastDamage = Math.round(pf.echoBlastDamage * mult);
-  }
+  if (pf.echoBlastDamage && state.activeAction) state.activeAction.echoBlastDamage = Math.round(pf.echoBlastDamage * mult);
   if (pf.chainDamage && target) {
     const next = state.enemies
       .filter((e) => e.hp > 0 && e.id !== target.id)
