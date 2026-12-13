@@ -4,11 +4,11 @@ Compact index of files, responsibilities, and coupled files for coding and audit
 
 | Path | Responsibility | Read Together When Changing |
 |---|---|---|
-| `index.html` | App shell: Title (+Story/Tactical Mode, BGM/SFX toggles), Codex, Pilot Select, Map, Node, Battle, Guide, Onboarding & Story modals | `src/ui/*`, `scripts/verify.mjs` |
+| `index.html` | App shell: Title (+Hero SVG, Story/Tactical Mode, BGM/SFX), Codex, Pilot Select, Map, Node, Battle, Modals | `src/ui/*`, `scripts/verify.mjs` |
 | `manifest.webmanifest` | PWA metadata and vector icon declaration | `assets/icon.svg`, `sw.js` |
 | `sw.js` | Offline cache lifecycle with timeout and normalized navigation fallback | `index.html`, `src/platform/pwa.js`, `scripts/verify.mjs` |
 | `assets/icon.svg` | Single source of truth vector app icon (`128x128`) | `manifest.webmanifest`, `index.html` |
-| `styles/*.css` | `tokens`, `layout`, `origin`, `battle`, `map`, `codex`, `guide`, `onboarding`, `story` (all <=300 lines) | `index.html`, `src/ui/*` |
+| `styles/*.css` | `tokens`, `layout`, `origin`, `battle`, `map`, `codex`, `guide`, `onboarding`, `story`, `artwork` (all <=300 lines) | `index.html`, `src/ui/*` |
 | `src/main.js` | Entry wiring, BGM/SFX routing, Story Mode/Scenes, Onboarding/Guide/Codex/Map/Node/Battle routing | `src/core/*`, `src/platform/*`, `src/ui/*` |
 | `src/core/rng.js` | Pure deterministic Mulberry32 PRNG with isolated named streams | `tests/core.test.mjs`, `src/core/*` |
 | `src/core/run-state.js` | Canonical `RunState` v1 schema, FSM transitions, Story Mode, Ascension & Endless fields | `src/core/*` |
@@ -25,7 +25,9 @@ Compact index of files, responsibilities, and coupled files for coding and audit
 | `src/core/shop.js` | Black market shop inventory & purchases (Story Mode core card/relic/upgrade filtering) | `src/data/relics.js`, `src/data/curses.js`, `tests/gambit-shop.test.mjs` |
 | `src/core/story.js` | 3-axis Chronicle evaluator, story flag scheduler, 5-ending resolver | `src/data/story-chains.js`, `src/data/endings.js`, `tests/story-chains.test.mjs` |
 | `src/core/boss-mutation.js` | Alignment & story-flag boss mutation resolver | `src/battle/setup.js`, `src/ui/map-view.js`, `tests/sector-endings.test.mjs` |
-| `src/data/characters.js` | 8-character cast profiles (Kain/Sera/Bark, NOVA, Zero-Nine, Alpha/Beta/Omega) | `src/data/story-acts.js`, `src/ui/story-view.js`, `src/ui/origin-view.js` |
+| `src/data/characters.js` | 8-character cast profiles (Kain/Sera/Bark, NOVA, Zero-Nine, Alpha/Beta/Omega) | `src/data/portraits.js`, `src/ui/story-view.js`, `src/ui/origin-view.js` |
+| `src/data/portraits.js` | High-density 96x96 vector SVG portraits for all 8 cast members + DOM renderer | `src/ui/story-view.js`, `src/ui/origin-view.js`, `src/ui/map-view.js`, `tests/artwork.test.mjs` |
+| `src/data/key-visuals.js` | Title hero squadron SVG banner (420x124) & 5 multi-ending + defeat SVG emblems (112x112) | `src/ui/shell-view.js`, `src/ui/node-view.js`, `tests/artwork.test.mjs` |
 | `src/data/story-acts.js` | 3-Act main scenario scripts (Prologue, Act 2/3 intros, Boss 1~3 confrontations & choices) | `src/core/narrative.js`, `tests/narrative.test.mjs` |
 | `src/data/story-epilogues.js` | 5 multi-ending dialogue theaters, defeat reflection, and live NOVA/Pilot map chatter | `src/core/narrative.js`, `src/ui/map-view.js` |
 | `src/data/cards*.js` | 52 plain-Korean declarative cards + Story Mode core pool & balanced 3-card draft | `src/battle/card-actions.js`, `tests/narrative.test.mjs` |
@@ -46,7 +48,8 @@ Compact index of files, responsibilities, and coupled files for coding and audit
 | `src/battle/*` | Battle setup, engine, enemy-turn, deck, timing, card-actions, physics, debris/smoke/vignette FX, renderer | `src/ui/battle-view.js`, `tests/visual-anim.test.mjs` |
 | `src/platform/audio.js` | Shared Web Audio SFX synth, 8-character voice presets, pentatonic combo pitch & aim tension | `src/platform/bgm.js`, `tests/audio-bgm.test.mjs` |
 | `src/platform/bgm.js` | Procedural 4-theme Web Audio BGM engine (`ambient`/`story`/`battle`/`boss`) with 0.6s crossfade | `src/main.js`, `tests/audio-bgm.test.mjs` |
+| `src/platform/share.js` | Challenge URL builder + 720x960 Canvas PNG poster with custom Ending Emblem Crest | `src/ui/node-view.js`, `tests/codex-share.test.mjs` |
 | `src/platform/*` | `storage.js` (separate BGM/SFX prefs), `pwa.js`, `audio.js`, `bgm.js`, `share.js` | `src/main.js`, `sw.js` |
 | `src/ui/*` | DOM views: `shell`, `codex`, `guide`, `onboarding`, `story`, `origin`, `map`, `node`, `event-shop`, `battle-hud`, `battle` | `index.html`, `src/main.js` |
 | `scripts/verify.mjs` | Static guard: JS syntax, 300-line budget, SW assets, DOM IDs | `index.html`, `sw.js`, `src/**` |
-| `tests/*.test.mjs` | 17 Node test suites (`core`..`narrative`, `audio-bgm`) | `src/**` |
+| `tests/*.test.mjs` | 18 Node test suites (`core`..`audio-bgm`, `artwork`) | `src/**` |
