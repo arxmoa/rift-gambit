@@ -25,39 +25,20 @@ export const SECTOR_THEMES = Object.freeze({
   }),
 });
 
-const ESCORT = Object.freeze({
-  role: 'escort',
-  hpMult: 0.72,
-  attackDelta: -2,
-  massMult: 0.82,
-  radiusDelta: -1,
-});
+const ESCORT = Object.freeze({ role: 'escort', hpMult: 0.72, attackDelta: -2, massMult: 0.82, radiusDelta: -1 });
+const SWARM = Object.freeze({ role: 'escort', hpMult: 0.6, attackDelta: -3, massMult: 0.75, radiusDelta: -1 });
+const BOSS_ESCORT = Object.freeze({ role: 'escort', hpMult: 0.56, attackDelta: -4, massMult: 0.75, radiusDelta: -2 });
 
-const SWARM = Object.freeze({
-  role: 'escort',
-  hpMult: 0.6,
-  attackDelta: -3,
-  massMult: 0.75,
-  radiusDelta: -1,
-});
-
-const BOSS_ESCORT = Object.freeze({
-  role: 'escort',
-  hpMult: 0.56,
-  attackDelta: -4,
-  massMult: 0.75,
-  radiusDelta: -2,
-});
-
-function unit(archetype, x, y, preset = null, extra = null) {
-  return Object.freeze({
+const unit = (archetype, x, y, preset = null, cycleOffset = null) =>
+  Object.freeze({
     archetype,
     x,
     y,
     ...(preset || {}),
-    ...(extra || {}),
+    ...(Number.isInteger(cycleOffset) ? { cycleOffset } : {}),
   });
-}
+
+const haz = (type, x, y) => Object.freeze({ type, x, y });
 
 export const SECTOR1_ENCOUNTERS = Object.freeze([
   Object.freeze({
@@ -66,11 +47,8 @@ export const SECTOR1_ENCOUNTERS = Object.freeze([
     name: '외곽 정찰대',
     formation: '초반 정찰 · 2기',
     creditsReward: 32,
-    enemies: [
-      unit('stalker', 118, 138, null, { cycleOffset: 0 }),
-      unit('lancer', 242, 118, null, { cycleOffset: 1 }),
-    ],
-    hazards: [{ type: 'barrel', x: 180, y: 128 }],
+    enemies: [unit('stalker', 118, 138, null, 0), unit('lancer', 242, 118, null, 1)],
+    hazards: [haz('barrel', 180, 128)],
   }),
   Object.freeze({
     id: 's1-vanguard',
@@ -79,14 +57,11 @@ export const SECTOR1_ENCOUNTERS = Object.freeze([
     formation: '전위 돌파 · 3기',
     creditsReward: 38,
     enemies: [
-      unit('bulwark', 180, 104, null, { cycleOffset: 0 }),
-      unit('stalker', 94, 174, null, { cycleOffset: 1 }),
-      unit('splitter', 266, 174, null, { cycleOffset: 2 }),
+      unit('bulwark', 180, 104, null, 0),
+      unit('stalker', 94, 174, null, 1),
+      unit('splitter', 266, 174, null, 2),
     ],
-    hazards: [
-      { type: 'barrel', x: 138, y: 146 },
-      { type: 'barrel', x: 222, y: 146 },
-    ],
+    hazards: [haz('barrel', 138, 146), haz('barrel', 222, 146)],
   }),
   Object.freeze({
     id: 's1-crossfire',
@@ -95,12 +70,12 @@ export const SECTOR1_ENCOUNTERS = Object.freeze([
     formation: '기함+드론 편대 · 4기',
     creditsReward: 45,
     enemies: [
-      unit('bulwark', 180, 92, null, { cycleOffset: 0 }),
-      unit('stalker', 92, 158, ESCORT, { cycleOffset: 0 }),
-      unit('splitter', 268, 158, ESCORT, { cycleOffset: 1 }),
-      unit('lancer', 180, 210, ESCORT, { cycleOffset: 1 }),
+      unit('bulwark', 180, 92, null, 0),
+      unit('stalker', 92, 158, ESCORT, 0),
+      unit('splitter', 268, 158, ESCORT, 1),
+      unit('lancer', 180, 210, ESCORT, 1),
     ],
-    hazards: [{ type: 'barrel', x: 180, y: 152 }],
+    hazards: [haz('barrel', 180, 152)],
   }),
 ]);
 
@@ -112,14 +87,11 @@ export const SECTOR2_ENCOUNTERS = Object.freeze([
     formation: '프리즘 선봉 · 3기',
     creditsReward: 44,
     enemies: [
-      unit('prism-weaver', 180, 96, null, { cycleOffset: 0 }),
-      unit('rammer', 98, 172, null, { cycleOffset: 0 }),
-      unit('lancer', 262, 172, null, { cycleOffset: 1 }),
+      unit('prism-weaver', 180, 96, null, 0),
+      unit('rammer', 98, 172, null, 0),
+      unit('lancer', 262, 172, null, 1),
     ],
-    hazards: [
-      { type: 'bumper', x: 134, y: 134 },
-      { type: 'bumper', x: 226, y: 134 },
-    ],
+    hazards: [haz('bumper', 134, 134), haz('bumper', 226, 134)],
   }),
   Object.freeze({
     id: 's2-siphon-ring',
@@ -128,15 +100,12 @@ export const SECTOR2_ENCOUNTERS = Object.freeze([
     formation: '중형+호위 드론 · 4기',
     creditsReward: 50,
     enemies: [
-      unit('rammer', 180, 92, null, { cycleOffset: 0 }),
-      unit('siphon', 90, 148, ESCORT, { cycleOffset: 0 }),
-      unit('siphon', 270, 148, ESCORT, { cycleOffset: 1 }),
-      unit('stalker', 180, 212, SWARM, { cycleOffset: 2 }),
+      unit('rammer', 180, 92, null, 0),
+      unit('siphon', 90, 148, ESCORT, 0),
+      unit('siphon', 270, 148, ESCORT, 1),
+      unit('stalker', 180, 212, SWARM, 2),
     ],
-    hazards: [
-      { type: 'bumper', x: 180, y: 150 },
-      { type: 'barrel', x: 110, y: 224 },
-    ],
+    hazards: [haz('bumper', 180, 150), haz('barrel', 110, 224)],
   }),
   Object.freeze({
     id: 's2-ricochet-hall',
@@ -145,16 +114,13 @@ export const SECTOR2_ENCOUNTERS = Object.freeze([
     formation: '기함+드론 대편대 · 5기',
     creditsReward: 56,
     enemies: [
-      unit('bulwark', 180, 84, null, { cycleOffset: 0 }),
-      unit('prism-weaver', 86, 128, ESCORT, { cycleOffset: 0 }),
-      unit('siphon', 274, 128, ESCORT, { cycleOffset: 1 }),
-      unit('stalker', 114, 198, SWARM, { cycleOffset: 0 }),
-      unit('splitter', 246, 198, SWARM, { cycleOffset: 1 }),
+      unit('bulwark', 180, 84, null, 0),
+      unit('prism-weaver', 86, 128, ESCORT, 0),
+      unit('siphon', 274, 128, ESCORT, 1),
+      unit('stalker', 114, 198, SWARM, 0),
+      unit('splitter', 246, 198, SWARM, 1),
     ],
-    hazards: [
-      { type: 'bumper', x: 180, y: 148 },
-      { type: 'bumper', x: 180, y: 240 },
-    ],
+    hazards: [haz('bumper', 180, 148), haz('bumper', 180, 240)],
   }),
 ]);
 
@@ -166,15 +132,12 @@ export const SECTOR3_ENCOUNTERS = Object.freeze([
     formation: '중력+드론 편대 · 4기',
     creditsReward: 58,
     enemies: [
-      unit('gravity-monk', 180, 86, null, { cycleOffset: 0 }),
-      unit('void-stalker', 90, 148, SWARM, { cycleOffset: 0 }),
-      unit('void-stalker', 270, 148, SWARM, { cycleOffset: 2 }),
-      unit('splitter', 180, 214, SWARM, { cycleOffset: 2 }),
+      unit('gravity-monk', 180, 86, null, 0),
+      unit('void-stalker', 90, 148, SWARM, 0),
+      unit('void-stalker', 270, 148, SWARM, 2),
+      unit('splitter', 180, 214, SWARM, 2),
     ],
-    hazards: [
-      { type: 'gravity-core', x: 180, y: 152 },
-      { type: 'barrel', x: 108, y: 226 },
-    ],
+    hazards: [haz('gravity-core', 180, 152), haz('barrel', 108, 226)],
   }),
   Object.freeze({
     id: 's3-abyss-choir',
@@ -183,16 +146,13 @@ export const SECTOR3_ENCOUNTERS = Object.freeze([
     formation: '돌격 기함+4드론 · 5기',
     creditsReward: 64,
     enemies: [
-      unit('rammer', 180, 86, null, { cycleOffset: 0 }),
-      unit('gravity-monk', 86, 128, ESCORT, { cycleOffset: 0 }),
-      unit('siphon', 274, 128, ESCORT, { cycleOffset: 1 }),
-      unit('void-stalker', 114, 200, SWARM, { cycleOffset: 2 }),
-      unit('stalker', 246, 200, SWARM, { cycleOffset: 0 }),
+      unit('rammer', 180, 86, null, 0),
+      unit('gravity-monk', 86, 128, ESCORT, 0),
+      unit('siphon', 274, 128, ESCORT, 1),
+      unit('void-stalker', 114, 200, SWARM, 2),
+      unit('stalker', 246, 200, SWARM, 0),
     ],
-    hazards: [
-      { type: 'gravity-core', x: 180, y: 154 },
-      { type: 'bumper', x: 96, y: 244 },
-    ],
+    hazards: [haz('gravity-core', 180, 154), haz('bumper', 96, 244)],
   }),
   Object.freeze({
     id: 's3-event-horizon',
@@ -201,16 +161,13 @@ export const SECTOR3_ENCOUNTERS = Object.freeze([
     formation: '쌍중력+5기 편대 · 5기',
     creditsReward: 68,
     enemies: [
-      unit('prism-weaver', 180, 82, null, { cycleOffset: 0 }),
-      unit('void-stalker', 80, 126, SWARM, { cycleOffset: 0 }),
-      unit('void-stalker', 280, 126, SWARM, { cycleOffset: 1 }),
-      unit('siphon', 122, 206, ESCORT, { cycleOffset: 1 }),
-      unit('splitter', 238, 206, SWARM, { cycleOffset: 2 }),
+      unit('prism-weaver', 180, 82, null, 0),
+      unit('void-stalker', 80, 126, SWARM, 0),
+      unit('void-stalker', 280, 126, SWARM, 1),
+      unit('siphon', 122, 206, ESCORT, 1),
+      unit('splitter', 238, 206, SWARM, 2),
     ],
-    hazards: [
-      { type: 'gravity-core', x: 126, y: 152 },
-      { type: 'gravity-core', x: 234, y: 152 },
-    ],
+    hazards: [haz('gravity-core', 126, 152), haz('gravity-core', 234, 152)],
   }),
 ]);
 
@@ -222,14 +179,11 @@ export const ELITE_ENCOUNTERS = Object.freeze([
     formation: '정예 기함+2호위 · 3기',
     creditsReward: 64,
     enemies: [
-      unit('reaver', 180, 114, null, { cycleOffset: 0 }),
-      unit('lancer', 88, 138, ESCORT, { cycleOffset: 1 }),
-      unit('splitter', 272, 162, ESCORT, { cycleOffset: 2 }),
+      unit('reaver', 180, 114, null, 0),
+      unit('lancer', 88, 138, ESCORT, 1),
+      unit('splitter', 272, 162, ESCORT, 2),
     ],
-    hazards: [
-      { type: 'barrel', x: 126, y: 182 },
-      { type: 'barrel', x: 234, y: 114 },
-    ],
+    hazards: [haz('barrel', 126, 182), haz('barrel', 234, 114)],
   }),
   Object.freeze({
     id: 'elite-s2-aegis',
@@ -238,15 +192,12 @@ export const ELITE_ENCOUNTERS = Object.freeze([
     formation: '정예 기함+3호위 · 4기',
     creditsReward: 76,
     enemies: [
-      unit('aegis-elite', 180, 98, null, { cycleOffset: 0 }),
-      unit('prism-weaver', 86, 134, ESCORT, { cycleOffset: 0 }),
-      unit('rammer', 274, 134, ESCORT, { cycleOffset: 1 }),
-      unit('stalker', 180, 208, SWARM, { cycleOffset: 2 }),
+      unit('aegis-elite', 180, 98, null, 0),
+      unit('prism-weaver', 86, 134, ESCORT, 0),
+      unit('rammer', 274, 134, ESCORT, 1),
+      unit('stalker', 180, 208, SWARM, 2),
     ],
-    hazards: [
-      { type: 'bumper', x: 118, y: 194 },
-      { type: 'bumper', x: 242, y: 194 },
-    ],
+    hazards: [haz('bumper', 118, 194), haz('bumper', 242, 194)],
   }),
   Object.freeze({
     id: 'elite-s3-executor',
@@ -255,15 +206,12 @@ export const ELITE_ENCOUNTERS = Object.freeze([
     formation: '정예 기함+3호위 · 4기',
     creditsReward: 90,
     enemies: [
-      unit('abyss-executor', 180, 96, null, { cycleOffset: 0 }),
-      unit('gravity-monk', 84, 146, ESCORT, { cycleOffset: 0 }),
-      unit('void-stalker', 276, 146, SWARM, { cycleOffset: 2 }),
-      unit('splitter', 180, 220, SWARM, { cycleOffset: 2 }),
+      unit('abyss-executor', 180, 96, null, 0),
+      unit('gravity-monk', 84, 146, ESCORT, 0),
+      unit('void-stalker', 276, 146, SWARM, 2),
+      unit('splitter', 180, 220, SWARM, 2),
     ],
-    hazards: [
-      { type: 'gravity-core', x: 180, y: 162 },
-      { type: 'barrel', x: 112, y: 92 },
-    ],
+    hazards: [haz('gravity-core', 180, 162), haz('barrel', 112, 92)],
   }),
 ]);
 
@@ -275,14 +223,11 @@ export const BOSS_ENCOUNTERS = Object.freeze([
     formation: '보스 기함+2호위 · 3기',
     creditsReward: 95,
     enemies: [
-      unit('warden', 180, 108, null, { cycleOffset: 0 }),
-      unit('lancer', 82, 174, ESCORT, { cycleOffset: 1 }),
-      unit('stalker', 278, 174, ESCORT, { cycleOffset: 2 }),
+      unit('warden', 180, 108, null, 0),
+      unit('lancer', 82, 174, ESCORT, 1),
+      unit('stalker', 278, 174, ESCORT, 2),
     ],
-    hazards: [
-      { type: 'barrel', x: 108, y: 108 },
-      { type: 'barrel', x: 252, y: 108 },
-    ],
+    hazards: [haz('barrel', 108, 108), haz('barrel', 252, 108)],
   }),
   Object.freeze({
     id: 'boss-s2-arbiter',
@@ -291,16 +236,12 @@ export const BOSS_ENCOUNTERS = Object.freeze([
     formation: '보스 기함+3호위 · 4기',
     creditsReward: 120,
     enemies: [
-      unit('prism-arbiter', 180, 100, null, { cycleOffset: 0 }),
-      unit('prism-weaver', 80, 146, SWARM, { cycleOffset: 0 }),
-      unit('stalker', 280, 146, SWARM, { cycleOffset: 0 }),
-      unit('splitter', 180, 254, SWARM, { cycleOffset: 2 }),
+      unit('prism-arbiter', 180, 100, null, 0),
+      unit('prism-weaver', 80, 146, SWARM, 0),
+      unit('stalker', 280, 146, SWARM, 0),
+      unit('splitter', 180, 254, SWARM, 2),
     ],
-    hazards: [
-      { type: 'bumper', x: 102, y: 206 },
-      { type: 'bumper', x: 258, y: 206 },
-      { type: 'barrel', x: 180, y: 166 },
-    ],
+    hazards: [haz('bumper', 102, 206), haz('bumper', 258, 206), haz('barrel', 180, 166)],
   }),
   Object.freeze({
     id: 'boss-s3-sovereign',
@@ -309,17 +250,13 @@ export const BOSS_ENCOUNTERS = Object.freeze([
     formation: '보스 기함+4호위 · 5기',
     creditsReward: 150,
     enemies: [
-      unit('abyss-sovereign', 180, 96, null, { cycleOffset: 0 }),
-      unit('gravity-monk', 78, 134, BOSS_ESCORT, { cycleOffset: 0 }),
-      unit('siphon', 282, 134, BOSS_ESCORT, { cycleOffset: 1 }),
-      unit('void-stalker', 112, 212, BOSS_ESCORT, { cycleOffset: 2 }),
-      unit('void-stalker', 248, 212, BOSS_ESCORT, { cycleOffset: 2 }),
+      unit('abyss-sovereign', 180, 96, null, 0),
+      unit('gravity-monk', 78, 134, BOSS_ESCORT, 0),
+      unit('siphon', 282, 134, BOSS_ESCORT, 1),
+      unit('void-stalker', 112, 212, BOSS_ESCORT, 2),
+      unit('void-stalker', 248, 212, BOSS_ESCORT, 2),
     ],
-    hazards: [
-      { type: 'gravity-core', x: 180, y: 168 },
-      { type: 'bumper', x: 82, y: 246 },
-      { type: 'barrel', x: 278, y: 246 },
-    ],
+    hazards: [haz('gravity-core', 180, 168), haz('bumper', 82, 246), haz('barrel', 278, 246)],
   }),
 ]);
 
@@ -330,16 +267,10 @@ export function getSectorTheme(sector = 1) {
 
 export function pickEncounterForNode(nodeType, sector = 1, floor = 0, explicitIndex = null) {
   const s = ((Math.max(1, Number(sector) || 1) - 1) % 3) + 1;
-  if (nodeType === 'boss') {
-    return BOSS_ENCOUNTERS[s - 1] || BOSS_ENCOUNTERS[0];
-  }
-  if (nodeType === 'elite') {
-    return ELITE_ENCOUNTERS[s - 1] || ELITE_ENCOUNTERS[0];
-  }
+  if (nodeType === 'boss') return BOSS_ENCOUNTERS[s - 1] || BOSS_ENCOUNTERS[0];
+  if (nodeType === 'elite') return ELITE_ENCOUNTERS[s - 1] || ELITE_ENCOUNTERS[0];
   const bySector = s === 3 ? SECTOR3_ENCOUNTERS : s === 2 ? SECTOR2_ENCOUNTERS : SECTOR1_ENCOUNTERS;
-  if (Number.isInteger(explicitIndex)) {
-    return bySector[Math.abs(explicitIndex) % bySector.length];
-  }
+  if (Number.isInteger(explicitIndex)) return bySector[Math.abs(explicitIndex) % bySector.length];
   const f = Math.max(0, Number(floor) || 0);
   const idx = f <= 1 ? 0 : f <= 3 ? 1 : 2;
   return bySector[Math.min(idx, bySector.length - 1)];
