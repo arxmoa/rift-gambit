@@ -1,3 +1,4 @@
+import { HOOK_EVENTS, runHook } from '../core/hooks.js';
 import { getEnemyArchetype } from '../data/enemies.js';
 import { grantVoltPerfectEnergy } from './card-actions.js';
 import { TURN_DRAW_COUNT, discardHand, drawCards, pickFirstActionCardUid } from './deck.js';
@@ -11,6 +12,27 @@ export function createTurnFlags() {
     collisionShieldBonus: 0,
     collisionDamageBonus: 0,
   };
+}
+
+export function applyTurnStartHooks(state) {
+  const res = runHook(
+    HOOK_EVENTS.ON_TURN_START,
+    { turn: state.turn, shieldGain: 0, energyGain: 0, extraDraw: 0 },
+    state.hookSources
+  );
+  const p = state.player;
+  if (res.payload.shieldGain > 0) {
+    p.shield += res.payload.shieldGain;
+    addPopup(state, p.x, p.y - 26, `방어 +${res.payload.shieldGain}`, '#34d399', 12);
+  }
+  if (res.payload.energyGain > 0) {
+    p.energy += res.payload.energyGain;
+    addPopup(state, p.x, p.y - 38, `+${res.payload.energyGain} AP`, '#fbbf24', 13);
+  }
+  if (res.triggered.length > 0) {
+    logBattle(state, `턴 개시 효과: ${res.triggered.map((t) => t.log).join(', ')}`);
+  }
+  return res.payload.extraDraw || 0;
 }
 
 export function planEnemyIntents(state) {
@@ -83,6 +105,10 @@ export function finishEnemyTurn(state, justGuard = false) {
       dmg -= block;
     }
     if (dmg > 0) {
+      const dmgHook = runHook(HOOK_EVENTS.ON_DAMAGE_TAKEN, { damage: dmg }, state.hookSources);
+      dmg = Math.max(0, Math.round(dmgHook.payload.damage));
+    }
+    if (dmg > 0) {
       p.hp = Math.max(0, p.hp - dmg);
       p.hitFlash = 0.25;
       state.fx.shake = Math.max(state.fx.shake, 10);
@@ -102,8 +128,9 @@ export function finishEnemyTurn(state, justGuard = false) {
   p.energy = p.energyMax;
   p.shield = 0;
   state.turnFlags = createTurnFlags();
+  const extraDraw = applyTurnStartHooks(state);
   discardHand(state.deck);
-  drawCards(state.deck, TURN_DRAW_COUNT, state.rng);
+  drawCards(state.deck, Math.max(1, TURN_DRAW_COUNT + extraDraw), state.rng);
   state.selectedCardUid = pickFirstActionCardUid(state.deck, p.energy);
   state.phase = 'PLAYER_TURN';
   planEnemyIntents(state);

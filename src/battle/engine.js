@@ -1,8 +1,8 @@
+import { collectRunHookSources } from '../core/hook-sources.js';
 import { createRng } from '../core/rng.js';
 import { getCardById } from '../data/cards.js';
 import { getChassisById } from '../data/chassis.js';
 import { getEnemyArchetype, pickEncounterForNode } from '../data/enemies.js';
-import { getFlawById, getQuirkById } from '../data/origin-pool.js';
 import { applyStrikePerfectBonus, fireAimShotCard, playInstantCard } from './card-actions.js';
 import {
   TURN_DRAW_COUNT,
@@ -13,6 +13,7 @@ import {
   removeCardFromHand,
 } from './deck.js';
 import {
+  applyTurnStartHooks,
   createTurnFlags,
   finishEnemyTurn,
   getIncomingAttackTotal,
@@ -39,19 +40,6 @@ export const BATTLE_PHASES = Object.freeze({
   DEFEAT: 'DEFEAT',
 });
 
-function collectHookSources(run) {
-  const out = [];
-  for (const id of run.pilot.quirks || []) {
-    const q = getQuirkById(id);
-    if (q) out.push(q);
-  }
-  if (run.pilot.flaw) {
-    const f = getFlawById(run.pilot.flaw);
-    if (f) out.push(f);
-  }
-  return out;
-}
-
 export function createBattleState(run, options = {}) {
   const nodeType = options.nodeType || run.activeNodeType || 'battle';
   const encounter = pickEncounterForNode(
@@ -65,7 +53,6 @@ export function createBattleState(run, options = {}) {
   const chassis = getChassisById(run.pilot.chassisId) || getChassisById('ronin');
   const cardIds = run.deck && run.deck.length ? run.deck : chassis.starterDeck;
   const deck = createDeckState(cardIds, rng.fork('deck'));
-  drawCards(deck, TURN_DRAW_COUNT, rng);
 
   const enemies = encounter.enemies.map((spec, i) => {
     const arch = getEnemyArchetype(spec.archetype);
@@ -110,13 +97,13 @@ export function createBattleState(run, options = {}) {
     turn: 1,
     rng,
     chassisId: chassis.id,
-    hookSources: collectHookSources(run),
+    hookSources: collectRunHookSources(run),
     timingAssist: Boolean(options.timingAssist),
     strictDeck: Boolean(options.strictDeck),
     perfectWindowMs: run.pilot.perfectWindowMs || 180,
     luck: run.pilot.luck || 0,
     deck,
-    selectedCardUid: pickFirstActionCardUid(deck, run.pilot.energyMax),
+    selectedCardUid: null,
     activeAction: null,
     timing: null,
     turnFlags: createTurnFlags(),
@@ -149,6 +136,9 @@ export function createBattleState(run, options = {}) {
     logs: [`[${encounter.name}] 교전 개시! 카드를 선택하고 조준하거나 즉시 사용하세요.`],
   };
 
+  const extraDraw = applyTurnStartHooks(state);
+  drawCards(deck, Math.max(1, TURN_DRAW_COUNT + extraDraw), rng);
+  state.selectedCardUid = pickFirstActionCardUid(deck, state.player.energy);
   planEnemyIntents(state);
   return state;
 }

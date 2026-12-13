@@ -1,5 +1,7 @@
+import { collectRunHookSources } from './hook-sources.js';
+import { HOOK_EVENTS, runHook } from './hooks.js';
 import { createRng } from './rng.js';
-import { PHASES, transitionPhase } from './run-state.js';
+import { PHASES, addChronicleEntry, transitionPhase } from './run-state.js';
 
 export const MAP_ROWS = 7;
 export const MAP_COLS = 3;
@@ -26,14 +28,13 @@ function pickColumnsForRow(rng, row) {
   if (row === 0) return [0, 1, 2];
   if (row === MAP_ROWS - 1) return [1];
   if (row === MAP_ROWS - 2) return rng.chance(0.55) ? [0, 1, 2] : [0, 2];
-  const layouts = [
+  return rng.pick([
     [0, 1, 2],
     [0, 1, 2],
     [0, 1],
     [1, 2],
     [0, 2],
-  ];
-  return rng.pick(layouts);
+  ]);
 }
 
 function assignTypesForRow(rng, row, count) {
@@ -48,7 +49,6 @@ function assignTypesForRow(rng, row, count) {
     }
     return rng.shuffle(types).slice(0, count);
   }
-
   if (row === 2) {
     const types = [NODE_TYPES.EVENT, NODE_TYPES.BATTLE];
     while (types.length < count) {
@@ -56,7 +56,6 @@ function assignTypesForRow(rng, row, count) {
     }
     return rng.shuffle(types).slice(0, count);
   }
-
   if (row === 3) {
     const types = [NODE_TYPES.SHOP, NODE_TYPES.ELITE];
     while (types.length < count) {
@@ -65,7 +64,6 @@ function assignTypesForRow(rng, row, count) {
     return rng.shuffle(types).slice(0, count);
   }
 
-  // row === 4
   const pool = [
     { type: NODE_TYPES.BATTLE, weight: 35 },
     { type: NODE_TYPES.EVENT, weight: 35 },
@@ -98,7 +96,6 @@ function connectRows(rng, upperNodes, lowerNodes) {
     }
   }
 
-  // Guarantee zero orphan nodes on next row
   for (const dst of lowerNodes) {
     if ((incomingCount.get(dst.id) || 0) > 0) continue;
     const closestParent = [...upperNodes].sort(
@@ -161,10 +158,7 @@ export function ensureSectorMap(run) {
   if (run.map && run.map.sector === run.sector && Array.isArray(run.map.nodes) && run.map.nodes.length > 0) {
     return run;
   }
-  return {
-    ...run,
-    map: generateSectorMap(run.seed, run.sector),
-  };
+  return { ...run, map: generateSectorMap(run.seed, run.sector) };
 }
 
 export function selectMapNode(run, nodeId, now = new Date().toISOString()) {
@@ -183,17 +177,30 @@ export function selectMapNode(run, nodeId, now = new Date().toISOString()) {
     ? withMap.map.visitedIds
     : [...withMap.map.visitedIds, nodeId];
 
-  const updated = {
+  const hookRes = runHook(
+    HOOK_EVENTS.ON_NODE_ENTER,
+    { creditsDelta: 0, nodeType: node.type },
+    collectRunHookSources(withMap)
+  );
+  const nextCredits = Math.max(0, withMap.economy.credits + (hookRes.payload.creditsDelta || 0));
+
+  let updated = {
     ...withMap,
     floor: node.row + 1,
     activeNodeType: node.type,
-    map: {
-      ...withMap.map,
-      currentNodeId: nodeId,
-      visitedIds: visited,
-    },
+    economy: { ...withMap.economy, credits: nextCredits },
+    map: { ...withMap.map, currentNodeId: nodeId, visitedIds: visited },
     updatedAt: now,
   };
+
+  if (hookRes.triggered.length > 0) {
+    updated = addChronicleEntry(
+      updated,
+      `노드 효과: ${hookRes.triggered.map((t) => t.log).join(', ')}`,
+      'HOOK',
+      now
+    );
+  }
 
   return transitionPhase(
     updated,

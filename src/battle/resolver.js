@@ -39,6 +39,18 @@ export function dealDamageToEnemy(state, enemy, rawAmount, tag = '', opts = {}) 
   return dmg;
 }
 
+function applyCollisionPlayerShield(state, hookShield) {
+  const aegisGain =
+    state.chassisId === 'aegis'
+      ? 3 + (state.turnFlags ? state.turnFlags.collisionShieldBonus : 0)
+      : 0;
+  const total = aegisGain + (hookShield || 0);
+  if (total > 0) {
+    state.player.shield += total;
+    addPopup(state, state.player.x, state.player.y - 22, `방어 +${total}`, '#34d399', 12);
+  }
+}
+
 export const PHYSICS_HOOKS = Object.freeze({
   onPlayerBounce(state, x, y) {
     addRing(state, x, y, 36, '#fbbf24', 2.5);
@@ -114,19 +126,14 @@ export const PHYSICS_HOOKS = Object.freeze({
     const bonus = state.turnFlags ? state.turnFlags.collisionDamageBonus : 0;
     const hookRes = runHook(
       HOOK_EVENTS.ON_COLLISION,
-      { impactDamage: PHYSICS.wallSlamDamage + bonus },
+      { impactDamage: PHYSICS.wallSlamDamage + bonus, shieldPlayer: 0 },
       state.hookSources
     );
     dealDamageToEnemy(state, enemy, hookRes.payload.impactDamage, 'WALL SLAM');
     addRing(state, enemy.x, enemy.y, 40, '#f472b6', 2.5);
     state.fx.hitstop = Math.max(state.fx.hitstop, 0.04);
     state.fx.shake = Math.max(state.fx.shake, 6);
-
-    if (state.chassisId === 'aegis') {
-      const gain = 3 + (state.turnFlags ? state.turnFlags.collisionShieldBonus : 0);
-      state.player.shield += gain;
-      addPopup(state, state.player.x, state.player.y - 22, `방어 +${gain}`, '#34d399', 12);
-    }
+    applyCollisionPlayerShield(state, hookRes.payload.shieldPlayer);
   },
 
   onEnemyChainCollision(state, a, b) {
@@ -134,7 +141,7 @@ export const PHYSICS_HOOKS = Object.freeze({
     const bonus = state.turnFlags ? state.turnFlags.collisionDamageBonus : 0;
     const hookRes = runHook(
       HOOK_EVENTS.ON_COLLISION,
-      { impactDamage: PHYSICS.chainHitDamage + bonus },
+      { impactDamage: PHYSICS.chainHitDamage + bonus, shieldPlayer: 0 },
       state.hookSources
     );
     const dmg = hookRes.payload.impactDamage;
@@ -144,12 +151,7 @@ export const PHYSICS_HOOKS = Object.freeze({
     state.fx.hitstop = Math.max(state.fx.hitstop, 0.055);
     state.fx.shake = Math.max(state.fx.shake, 8);
     logBattle(state, `연쇄 충돌! ${a.name} ↔ ${b.name} (${dmg} 피해)`);
-
-    if (state.chassisId === 'aegis') {
-      const gain = 3 + (state.turnFlags ? state.turnFlags.collisionShieldBonus : 0);
-      state.player.shield += gain;
-      addPopup(state, state.player.x, state.player.y - 22, `방어 +${gain}`, '#34d399', 12);
-    }
+    applyCollisionPlayerShield(state, hookRes.payload.shieldPlayer);
   },
 
   onHazardTrigger(state, hazard) {
