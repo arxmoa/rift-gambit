@@ -1,12 +1,21 @@
+import { clampAscension } from '../core/endgame.js';
 import { validateRunState } from '../core/run-state.js';
 
 const RUN_KEY = 'rift_gambit_run_v1';
 const PREFS_KEY = 'rift_gambit_prefs_v1';
+const META_KEY = 'rift_gambit_meta_v1';
 
 const DEFAULT_PREFS = Object.freeze({
   muted: false,
   timingAssist: true,
   aimMode: 'pull',
+  ascension: 0,
+});
+
+const DEFAULT_META = Object.freeze({
+  highestAscensionCleared: -1,
+  bestEndlessDepth: 0,
+  runsCleared: 0,
 });
 
 function getStorage() {
@@ -62,6 +71,7 @@ export function loadPrefs() {
       muted: Boolean(parsed.muted),
       timingAssist: parsed.timingAssist !== false,
       aimMode: parsed.aimMode === 'push' ? 'push' : 'pull',
+      ascension: clampAscension(parsed.ascension || 0),
     };
   } catch {
     return { ...DEFAULT_PREFS };
@@ -77,4 +87,44 @@ export function savePrefs(prefs) {
   } catch {
     return false;
   }
+}
+
+export function loadMeta() {
+  const store = getStorage();
+  if (!store) return { ...DEFAULT_META };
+  try {
+    const raw = store.getItem(META_KEY);
+    if (!raw) return { ...DEFAULT_META };
+    const parsed = JSON.parse(raw);
+    return {
+      highestAscensionCleared: Number.isFinite(parsed.highestAscensionCleared)
+        ? parsed.highestAscensionCleared
+        : -1,
+      bestEndlessDepth: Math.max(0, Number(parsed.bestEndlessDepth) || 0),
+      runsCleared: Math.max(0, Number(parsed.runsCleared) || 0),
+    };
+  } catch {
+    return { ...DEFAULT_META };
+  }
+}
+
+export function recordRunMeta(run) {
+  const current = loadMeta();
+  const next = { ...current };
+  if (run.phase === 'VICTORY') {
+    next.runsCleared += 1;
+    next.highestAscensionCleared = Math.max(next.highestAscensionCleared, run.ascension || 0);
+  }
+  if ((run.endlessDepth || 0) > next.bestEndlessDepth) {
+    next.bestEndlessDepth = run.endlessDepth;
+  }
+  const store = getStorage();
+  if (store) {
+    try {
+      store.setItem(META_KEY, JSON.stringify(next));
+    } catch {
+      // ignore storage errors
+    }
+  }
+  return next;
 }

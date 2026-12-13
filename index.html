@@ -20,7 +20,7 @@
     <div id="pwa-banner" class="pwa-banner" hidden></div>
 
     <section id="title-screen" class="panel">
-      <div class="eyebrow">SL-08 // TACTICAL KINETIC ROGUELITE</div>
+      <div class="eyebrow">SL-09 // TACTICAL KINETIC ROGUELITE</div>
       <h1 class="title-heading">RIFT<br><span>GAMBIT</span></h1>
       <p class="subtitle">턴제 덱빌딩 전술 × 물리 슬링샷 × 확률성 분기 크로니클</p>
 
@@ -30,10 +30,21 @@
         <button id="btn-random-seed" class="btn btn-compact" type="button">랜덤 시드</button>
       </div>
 
+      <div class="ascension-box">
+        <span class="field-label" style="margin-bottom: 0;">ASCENSION // 승천 난이도 (A0 ~ A5)</span>
+        <div class="ascension-row">
+          <button id="btn-asc-prev" class="btn btn-compact" type="button">◀</button>
+          <strong id="ascension-badge" class="ascension-badge">A0 · 표준 궤도</strong>
+          <button id="btn-asc-next" class="btn btn-compact" type="button">▶</button>
+        </div>
+        <div id="ascension-desc" class="ascension-desc">기본 밸런스 · 승천 제약 없음</div>
+      </div>
+
       <div class="stack-actions">
         <button id="btn-new-run" class="btn btn-primary" type="button">새 런 시작</button>
         <button id="btn-resume-run" class="btn" type="button" hidden>진행 중인 런 이어하기</button>
         <div id="resume-meta" class="resume-meta" hidden></div>
+        <div id="meta-strip" class="meta-strip" hidden></div>
       </div>
     </section>
 

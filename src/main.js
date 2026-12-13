@@ -1,4 +1,5 @@
 import { createBattleState } from './battle/engine.js';
+import { clampAscension, enterEndlessAbyss } from './core/endgame.js';
 import { pickEventForNode, resolveEventChoice } from './core/gambit.js';
 import { ensureSectorMap, selectMapNode } from './core/map-gen.js';
 import { applyOriginSelection, rollOriginProfile } from './core/origin.js';
@@ -7,7 +8,15 @@ import { generateSeed, sanitizeSeed } from './core/rng.js';
 import { PHASES, createInitialRun, transitionPhase } from './core/run-state.js';
 import { buildShopInventory, purchaseShopItem } from './core/shop.js';
 import { initPwa, readSeedFromUrl } from './platform/pwa.js';
-import { clearRun, loadPrefs, loadRun, savePrefs, saveRun } from './platform/storage.js';
+import {
+  clearRun,
+  loadMeta,
+  loadPrefs,
+  loadRun,
+  recordRunMeta,
+  savePrefs,
+  saveRun,
+} from './platform/storage.js';
 import { createBattleController, getBattleElements } from './ui/battle-view.js';
 import {
   renderEventOutcomeView,
@@ -31,6 +40,7 @@ const nodeEls = getNodeElements();
 const battleEls = getBattleElements();
 
 let prefs = loadPrefs();
+let meta = loadMeta();
 let activeRun = loadRun();
 let originSession = null;
 let restUiState = { showPurgeList: false };
@@ -70,12 +80,12 @@ function openTitle() {
   pendingEventOutcome = null;
   const urlSeed = readSeedFromUrl();
   const initialSeed = urlSeed || (activeRun ? activeRun.seed : generateSeed());
-  renderTitleScreen(shellEls, activeRun, initialSeed);
+  renderTitleScreen(shellEls, activeRun, initialSeed, prefs.ascension, meta);
 }
 
 function buildOriginSession(run, chassisId = 'ronin') {
   const rerollIndex = run.economy.rerolls > 0 ? 0 : 1;
-  const draft = rollOriginProfile(run.seed, chassisId, rerollIndex);
+  const draft = rollOriginProfile(run.seed, chassisId, rerollIndex, run.ascension || 0);
   return { chassisId, rerollIndex, draft, selectedPactId: draft.pacts[0].id };
 }
 
@@ -91,7 +101,12 @@ function openOriginRoll() {
     selectedPactId: originSession.selectedPactId,
     onSelectChassis(nextChassisId) {
       const prevKind = originSession.draft.pacts.find((p) => p.id === originSession.selectedPactId)?.kind;
-      const nextDraft = rollOriginProfile(activeRun.seed, nextChassisId, originSession.rerollIndex);
+      const nextDraft = rollOriginProfile(
+        activeRun.seed,
+        nextChassisId,
+        originSession.rerollIndex,
+        activeRun.ascension || 0
+      );
       const matched = nextDraft.pacts.find((p) => p.kind === prevKind) || nextDraft.pacts[0];
       originSession = {
         chassisId: nextChassisId,
@@ -225,19 +240,31 @@ function routeActiveRun() {
   }
 
   if (activeRun.phase === PHASES.VICTORY || activeRun.phase === PHASES.DEFEAT) {
-    clearRun();
+    meta = recordRunMeta(activeRun);
     const endedRun = activeRun;
-    activeRun = null;
+    if (endedRun.phase === PHASES.DEFEAT) {
+      clearRun();
+      activeRun = null;
+    }
     renderOutcomeView(nodeEls, endedRun, {
+      onEnterEndless:
+        endedRun.phase === PHASES.VICTORY
+          ? () => commitAndRoute(enterEndlessAbyss(endedRun))
+          : null,
       onNewRun() {
+        clearRun();
         const seed = generateSeed();
         shellEls.seedInput.value = seed;
-        activeRun = createInitialRun(seed);
+        activeRun = createInitialRun(seed, { ascension: prefs.ascension });
         saveRun(activeRun);
         originSession = buildOriginSession(activeRun, 'ronin');
         routeActiveRun();
       },
-      onTitle: openTitle,
+      onTitle() {
+        clearRun();
+        activeRun = null;
+        openTitle();
+      },
     });
     return;
   }
@@ -253,14 +280,22 @@ function commitAndRoute(nextRun) {
   routeActiveRun();
 }
 
+function setAscension(nextLevel) {
+  prefs = { ...prefs, ascension: clampAscension(nextLevel) };
+  savePrefs(prefs);
+  renderTitleScreen(shellEls, activeRun, shellEls.seedInput.value, prefs.ascension, meta);
+}
+
 shellEls.btnRandomSeed.addEventListener('click', () => {
   shellEls.seedInput.value = generateSeed();
 });
+shellEls.btnAscPrev.addEventListener('click', () => setAscension(prefs.ascension - 1));
+shellEls.btnAscNext.addEventListener('click', () => setAscension(prefs.ascension + 1));
 
 shellEls.btnNewRun.addEventListener('click', () => {
   const seed = sanitizeSeed(shellEls.seedInput.value) || generateSeed();
   shellEls.seedInput.value = seed;
-  activeRun = createInitialRun(seed);
+  activeRun = createInitialRun(seed, { ascension: prefs.ascension });
   saveRun(activeRun);
   originSession = buildOriginSession(activeRun, 'ronin');
   routeActiveRun();
@@ -272,7 +307,7 @@ originEls.btnReroll.addEventListener('click', () => {
   if (!activeRun || !originSession || activeRun.economy.rerolls <= 0) return;
   activeRun = { ...activeRun, economy: { ...activeRun.economy, rerolls: 0 } };
   saveRun(activeRun);
-  const nextDraft = rollOriginProfile(activeRun.seed, originSession.chassisId, 1);
+  const nextDraft = rollOriginProfile(activeRun.seed, originSession.chassisId, 1, activeRun.ascension || 0);
   originSession = {
     chassisId: originSession.chassisId,
     rerollIndex: 1,

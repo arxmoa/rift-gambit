@@ -1,3 +1,4 @@
+import { getAscensionProfile } from '../core/endgame.js';
 import { MIN_DECK_SIZE, SKIP_REWARD_CREDITS } from '../core/rewards.js';
 import { evaluateChronicleProfile, resolveRunEnding } from '../core/story.js';
 import { getCardById } from '../data/cards.js';
@@ -74,7 +75,9 @@ export function renderRewardView(els, run, handlers) {
 }
 
 export function renderRestView(els, run, uiState, handlers) {
-  const healAmt = Math.max(10, Math.round(run.pilot.maxHp * 0.35));
+  const asc = getAscensionProfile(run.ascension || 0);
+  const healAmt = Math.max(10, Math.round(run.pilot.maxHp * asc.restHealRatio));
+  const healPct = Math.round(asc.restHealRatio * 100);
   const canPurge = run.deck.length > MIN_DECK_SIZE;
 
   els.screen.hidden = false;
@@ -112,7 +115,7 @@ export function renderRestView(els, run, uiState, handlers) {
     makeChoiceCard({
       name: '긴급 수리',
       tag: `+${healAmt} HP`,
-      desc: `최대 체력의 35%를 즉시 회복합니다. (${Math.min(run.pilot.maxHp, run.pilot.hp + healAmt)}/${run.pilot.maxHp})`,
+      desc: `최대 체력의 ${healPct}%를 즉시 회복합니다. (${Math.min(run.pilot.maxHp, run.pilot.hp + healAmt)}/${run.pilot.maxHp})`,
       tone: 'tone-emerald',
       onClick: () => handlers.onHeal(),
     })
@@ -145,7 +148,7 @@ export function renderOutcomeView(els, run, handlers) {
   const ending = resolveRunEnding(run);
 
   els.screen.hidden = false;
-  els.eyebrow.textContent = `${ending.code} // ${win ? 'CHRONICLE ENDING' : 'SIGNAL LOST'}`;
+  els.eyebrow.textContent = `${ending.code} // ${win ? 'CHRONICLE ENDING' : 'SIGNAL LOST'} // A${run.ascension || 0}`;
   els.title.textContent = ending.title;
   els.subtitle.textContent = `SEED ${run.seed} · ${ch ? ch.name : '-'} (${run.pilot.originGrade || '-'}급) · ${ending.subtitle}`;
 
@@ -168,9 +171,10 @@ export function renderOutcomeView(els, run, handlers) {
   }
 
   const grid = makeEl('div', 'summary-grid');
+  const reach = run.endless ? `심연 D${run.endlessDepth} (S${run.sector}-${run.floor})` : `S${run.sector}-${run.floor}`;
   const pairs = [
-    ['엔딩 코드', `${ending.code}`],
-    ['도달 구간', `S${run.sector}-${run.floor}`],
+    ['엔딩 / 승천', `${ending.code} · A${run.ascension || 0}`],
+    ['도달 구간', reach],
     ['승리 교전', `${run.stats.battlesWon}회 (${run.stats.turns}턴)`],
     ['Perfect / 도탄', `${run.stats.perfectTimings} / ${run.stats.bankShots}`],
     ['확률 도박', `${run.stats.gambitsWon}승 ${run.stats.gambitsLost}패`],
@@ -185,7 +189,14 @@ export function renderOutcomeView(els, run, handlers) {
   els.body.appendChild(grid);
 
   els.actions.innerHTML = '';
-  const retryBtn = makeEl('button', 'btn btn-primary', '새 시드로 다시 출격');
+  if (win && typeof handlers.onEnterEndless === 'function') {
+    const endlessBtn = makeEl('button', 'btn btn-primary', '무한 심연 돌입 (SECTOR 4 · DEPTH 1 → ∞)');
+    endlessBtn.type = 'button';
+    endlessBtn.addEventListener('click', () => handlers.onEnterEndless());
+    els.actions.appendChild(endlessBtn);
+  }
+
+  const retryBtn = makeEl('button', win ? 'btn' : 'btn btn-primary', '새 시드로 다시 출격');
   retryBtn.type = 'button';
   retryBtn.addEventListener('click', () => handlers.onNewRun());
   const homeBtn = makeEl('button', 'btn', '타이틀로');

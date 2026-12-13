@@ -90,7 +90,11 @@ function renderChronicleStatus(container, run) {
 export function renderMapScreen(els, run, onSelectNode) {
   const theme = getSectorTheme(run.sector);
   els.screen.hidden = false;
-  els.sectorPill.textContent = `SECTOR ${run.sector}/${run.maxSectors} · FLOOR ${run.floor}/${MAP_ROWS}`;
+  const ascPrefix = run.ascension > 0 ? `A${run.ascension} · ` : '';
+  const sectorLabel = run.endless
+    ? `${ascPrefix}ENDLESS D${run.endlessDepth} (S${run.sector}) · F${run.floor}/${MAP_ROWS}`
+    : `${ascPrefix}SECTOR ${run.sector}/${run.maxSectors} · FLOOR ${run.floor}/${MAP_ROWS}`;
+  els.sectorPill.textContent = sectorLabel;
   els.seedLabel.textContent = `SEED ${run.seed}`;
   els.sectorTheme.textContent = `${theme.name} // 지형 기믹: ${theme.hazardName} — ${theme.gimmickDesc}`;
   els.sectorTheme.style.setProperty('--sector-accent', theme.accent);

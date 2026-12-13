@@ -88,7 +88,7 @@ html, body {
 .seed-row {
   display: flex;
   gap: 8px;
-  margin-bottom: 14px;
+  margin-bottom: 12px;
 }
 
 .seed-input {
@@ -112,6 +112,50 @@ html, body {
   outline-offset: 1px;
 }
 
+.ascension-box {
+  margin-bottom: 14px;
+  padding: 10px 11px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ascension-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ascension-badge {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--amber);
+}
+
+.ascension-desc {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.meta-strip {
+  margin-top: 4px;
+  padding: 7px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid rgba(251, 191, 36, 0.35);
+  background: rgba(251, 191, 36, 0.08);
+  color: #fde68a;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  text-align: center;
+}
+
 .stack-actions {
   display: flex;
   flex-direction: column;
@@ -133,8 +177,13 @@ html, body {
   transition: transform 0.1s ease, border-color 0.15s ease;
 }
 
-.btn:active {
+.btn:active:not(:disabled) {
   transform: scale(0.98);
+}
+
+.btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
 }
 
 .btn-primary {
@@ -151,7 +200,7 @@ html, body {
 }
 
 .btn-compact {
-  min-height: 42px;
+  min-height: 40px;
   padding: 0 12px;
   font-size: 12.5px;
   white-space: nowrap;
