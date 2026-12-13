@@ -1,217 +1,249 @@
-const SCALE = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66];
-
 let audioCtx = null;
-let masterGain = null;
-let noiseBuffer = null;
-let muted = false;
+let sfxMuted = false;
+const unlockListeners = new Set();
 
-function ensureAudio() {
-  if (muted || typeof window === 'undefined') return null;
-  if (!audioCtx) {
-    const Ctor = window.AudioContext || window.webkitAudioContext;
-    if (!Ctor) return null;
-    audioCtx = new Ctor();
-    const comp = audioCtx.createDynamicsCompressor();
-    comp.threshold.value = -16;
-    comp.knee.value = 18;
-    comp.ratio.value = 6;
-    comp.attack.value = 0.004;
-    comp.release.value = 0.14;
+export const COMBO_SEMITONES = Object.freeze([0, 2, 4, 7, 9, 12, 14, 16]);
 
-    masterGain = audioCtx.createGain();
-    masterGain.gain.value = 0.38;
-    masterGain.connect(comp);
-    comp.connect(audioCtx.destination);
+export const VOICE_PRESETS = Object.freeze({
+  ronin: Object.freeze({ type: 'triangle', freq: 330, slide: 0.9, dur: 0.048, gain: 0.048 }),
+  volt: Object.freeze({ type: 'square', freq: 520, slide: 1.12, dur: 0.04, gain: 0.032 }),
+  aegis: Object.freeze({ type: 'triangle', freq: 175, slide: 0.94, dur: 0.06, gain: 0.058 }),
+  nova: Object.freeze({ type: 'sine', freq: 680, slide: 1.05, dur: 0.045, gain: 0.042, harmonic: 1.5 }),
+  signal: Object.freeze({ type: 'sine', freq: 455, slide: 0.96, dur: 0.055, gain: 0.04, noise: true }),
+  warden: Object.freeze({ type: 'sawtooth', freq: 210, slide: 0.88, dur: 0.052, gain: 0.034 }),
+  arbiter: Object.freeze({ type: 'triangle', freq: 420, slide: 1.06, dur: 0.05, gain: 0.044, harmonic: 1.25 }),
+  sovereign: Object.freeze({ type: 'sawtooth', freq: 128, slide: 0.92, dur: 0.072, gain: 0.042, harmonic: 1.5 }),
+});
 
-    const len = Math.floor(audioCtx.sampleRate * 0.3);
-    noiseBuffer = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
-    const data = noiseBuffer.getChannelData(0);
-    for (let i = 0; i < len; i += 1) data[i] = Math.random() * 2 - 1;
+export function getComboPitchRatio(comboStep = 0) {
+  const idx = Math.max(0, Math.min(COMBO_SEMITONES.length - 1, Math.floor(Number(comboStep) || 0)));
+  return Math.pow(2, COMBO_SEMITONES[idx] / 12);
+}
+
+export function parseBattleSoundEvent(entry) {
+  if (!entry) return { name: '', combo: 0 };
+  if (typeof entry === 'object') {
+    return { name: String(entry.name || ''), combo: Math.max(0, Number(entry.combo) || 0) };
   }
-  if (audioCtx.state === 'suspended') {
-    audioCtx.resume().catch(() => {});
+  const str = String(entry);
+  const sep = str.indexOf(':');
+  if (sep < 0) return { name: str, combo: 0 };
+  return { name: str.slice(0, sep), combo: Math.max(0, Number(str.slice(sep + 1)) || 0) };
+}
+
+export function getAudioContext() {
+  if (typeof window === 'undefined') return null;
+  const Ctor = window.AudioContext || window.webkitAudioContext;
+  if (!Ctor) return null;
+  if (!audioCtx) {
+    try {
+      audioCtx = new Ctor();
+    } catch {
+      return null;
+    }
   }
   return audioCtx;
 }
 
-function vibrate(pattern) {
-  if (muted || typeof navigator === 'undefined' || typeof navigator.vibrate !== 'function') return;
-  try {
-    navigator.vibrate(pattern);
-  } catch {
-    // ignore unsupported browsers
+function getCtx() {
+  if (sfxMuted) return null;
+  const ctx = getAudioContext();
+  if (!ctx) return null;
+  if (ctx.state === 'suspended') {
+    ctx.resume().catch(() => {});
   }
+  return ctx;
 }
 
-function playTone(freq, duration, type = 'sine', volume = 0.16, slideTo = null, delay = 0) {
-  const ctx = ensureAudio();
-  if (!ctx || !masterGain) return;
-  const t = ctx.currentTime + delay;
-
-  const osc = ctx.createOscillator();
-  const gain = ctx.createGain();
-  osc.type = type;
-  osc.frequency.setValueAtTime(freq, t);
-  if (slideTo !== null) {
-    osc.frequency.exponentialRampToValueAtTime(Math.max(24, slideTo), t + duration);
-  }
-
-  gain.gain.setValueAtTime(0.0001, t);
-  gain.gain.linearRampToValueAtTime(volume, t + 0.008);
-  gain.gain.exponentialRampToValueAtTime(0.0001, t + duration);
-
-  osc.connect(gain);
-  gain.connect(masterGain);
-  osc.start(t);
-  osc.stop(t + duration + 0.02);
+export function onAudioUnlock(fn) {
+  if (typeof fn === 'function') unlockListeners.add(fn);
+  return () => unlockListeners.delete(fn);
 }
 
-function playNoise(duration, filterFreq, q, volume, slideFreq = null) {
-  const ctx = ensureAudio();
-  if (!ctx || !masterGain || !noiseBuffer) return;
-  const t = ctx.currentTime;
-
-  const src = ctx.createBufferSource();
-  src.buffer = noiseBuffer;
-  const filter = ctx.createBiquadFilter();
-  filter.type = 'bandpass';
-  filter.frequency.setValueAtTime(filterFreq, t);
-  filter.Q.value = q;
-  if (slideFreq !== null) {
-    filter.frequency.exponentialRampToValueAtTime(Math.max(80, slideFreq), t + duration);
-  }
-
-  const gain = ctx.createGain();
-  gain.gain.setValueAtTime(0.0001, t);
-  gain.gain.linearRampToValueAtTime(volume, t + 0.008);
-  gain.gain.exponentialRampToValueAtTime(0.0001, t + duration);
-
-  src.connect(filter);
-  filter.connect(gain);
-  gain.connect(masterGain);
-  src.start(t);
-  src.stop(t + duration + 0.02);
+export function setSfxMuted(flag) {
+  sfxMuted = Boolean(flag);
 }
 
-export function unlockAudio() {
-  ensureAudio();
+export function isSfxMuted() {
+  return sfxMuted;
 }
 
-export function setMuted(next) {
-  muted = Boolean(next);
-  if (masterGain && audioCtx) {
-    masterGain.gain.setTargetAtTime(muted ? 0 : 0.38, audioCtx.currentTime, 0.02);
-  }
+export function setMuted(flag) {
+  setSfxMuted(flag);
 }
 
 export function isMuted() {
-  return muted;
+  return sfxMuted;
+}
+
+export function unlockAudio() {
+  const ctx = getAudioContext();
+  if (!ctx) return;
+  if (ctx.state === 'suspended') {
+    ctx.resume().catch(() => {});
+  }
+  for (const fn of unlockListeners) {
+    try {
+      fn(ctx);
+    } catch {
+      // ignore listener errors
+    }
+  }
+}
+
+function playTone({ type = 'sine', freq = 440, endFreq = null, duration = 0.12, gain = 0.08, delay = 0 }) {
+  const ctx = getCtx();
+  if (!ctx) return;
+  const now = ctx.currentTime + delay;
+  const osc = ctx.createOscillator();
+  const amp = ctx.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(Math.max(40, freq), now);
+  if (endFreq !== null) {
+    osc.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), now + duration);
+  }
+  amp.gain.setValueAtTime(0.0001, now);
+  amp.gain.linearRampToValueAtTime(gain, now + 0.008);
+  amp.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+  osc.connect(amp);
+  amp.connect(ctx.destination);
+  osc.start(now);
+  osc.stop(now + duration + 0.02);
+}
+
+function playNoiseBurst({ duration = 0.14, gain = 0.08, cutoff = 900, delay = 0 }) {
+  const ctx = getCtx();
+  if (!ctx) return;
+  const now = ctx.currentTime + delay;
+  const frames = Math.max(1, Math.floor(ctx.sampleRate * duration));
+  const buffer = ctx.createBuffer(1, frames, ctx.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < frames; i += 1) data[i] = Math.random() * 2 - 1;
+
+  const src = ctx.createBufferSource();
+  src.buffer = buffer;
+  const filter = ctx.createBiquadFilter();
+  filter.type = 'lowpass';
+  filter.frequency.setValueAtTime(cutoff, now);
+  const amp = ctx.createGain();
+  amp.gain.setValueAtTime(gain, now);
+  amp.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+  src.connect(filter);
+  filter.connect(amp);
+  amp.connect(ctx.destination);
+  src.start(now);
+  src.stop(now + duration + 0.02);
 }
 
 export function playUiTap() {
-  playTone(620, 0.06, 'sine', 0.09, 780);
+  playTone({ type: 'triangle', freq: 520, endFreq: 680, duration: 0.055, gain: 0.045 });
 }
 
-export function playDash() {
-  playNoise(0.15, 1800, 1.3, 0.24, 340);
-  playTone(170, 0.14, 'triangle', 0.22, 58);
-  vibrate(10);
+export function playAimTension(power = 0.5) {
+  const p = Math.max(0.2, Math.min(1, Number(power) || 0.5));
+  const freq = 260 + p * 340;
+  playTone({ type: 'sine', freq, endFreq: freq * 1.15, duration: 0.045, gain: 0.028 });
 }
 
-export function playBounce() {
-  playTone(940, 0.11, 'sine', 0.18, 1460);
-  playTone(470, 0.08, 'triangle', 0.1, 310);
-  vibrate(8);
-}
-
-export function playCollision() {
-  playNoise(0.16, 620, 0.9, 0.24, 120);
-  playTone(135, 0.18, 'sawtooth', 0.18, 44);
-  vibrate([12, 16, 16]);
-}
-
-export function playExplosion() {
-  playNoise(0.28, 480, 0.75, 0.28, 85);
-  playTone(96, 0.28, 'sine', 0.26, 28);
-  vibrate([18, 20, 26]);
-}
-
-export function playEnemyHit() {
-  playTone(SCALE[2], 0.14, 'triangle', 0.2, SCALE[4]);
-  playNoise(0.06, 3200, 2.0, 0.14, 1100);
-  vibrate(10);
-}
-
-export function playGuard() {
-  playTone(587.33, 0.14, 'sine', 0.16, 880);
-  playTone(880, 0.12, 'triangle', 0.1, 1174.66, 0.03);
-}
-
-export function playPerfect() {
-  [783.99, 1046.5, 1318.5].forEach((n, i) => {
-    playTone(n, 0.22, 'triangle', 0.18, n * 1.03, i * 0.035);
+export function playVoiceBlip(speakerId, stepIdx = 0) {
+  const preset = VOICE_PRESETS[speakerId] || VOICE_PRESETS.nova;
+  const jitter = [0.98, 1.0, 1.03, 1.01][Math.abs(stepIdx) % 4];
+  const f = preset.freq * jitter;
+  playTone({
+    type: preset.type,
+    freq: f,
+    endFreq: f * preset.slide,
+    duration: preset.dur,
+    gain: preset.gain,
   });
-  vibrate([12, 14, 22]);
+  if (preset.harmonic) {
+    playTone({
+      type: 'sine',
+      freq: f * preset.harmonic,
+      endFreq: f * preset.harmonic * preset.slide,
+      duration: preset.dur * 0.9,
+      gain: preset.gain * 0.5,
+    });
+  }
+  if (preset.noise) {
+    playNoiseBurst({ duration: 0.032, gain: 0.018, cutoff: 1400 });
+  }
 }
 
-export function playPlayerHit() {
-  playNoise(0.24, 340, 0.8, 0.28, 70);
-  playTone(148, 0.26, 'sawtooth', 0.22, 42);
-  vibrate([28, 24, 40]);
+export function playShopBuy() {
+  playTone({ type: 'triangle', freq: 580, endFreq: 880, duration: 0.09, gain: 0.065 });
+  playTone({ type: 'sine', freq: 880, endFreq: 1180, duration: 0.11, gain: 0.055, delay: 0.06 });
 }
 
 export function playGambit(tier = 'success') {
   if (tier === 'crit') {
-    [523.25, 659.25, 783.99, 1046.5].forEach((n, i) => {
-      playTone(n, 0.28, 'triangle', 0.18, null, i * 0.055);
-    });
-    vibrate([14, 18, 28]);
+    playTone({ type: 'triangle', freq: 523, duration: 0.1, gain: 0.075 });
+    playTone({ type: 'triangle', freq: 659, duration: 0.1, gain: 0.075, delay: 0.07 });
+    playTone({ type: 'sine', freq: 1046, duration: 0.22, gain: 0.085, delay: 0.14 });
     return;
   }
   if (tier === 'fail') {
-    playTone(260, 0.24, 'sawtooth', 0.17, 135);
-    playTone(180, 0.3, 'triangle', 0.16, 92, 0.12);
-    vibrate([24, 30]);
+    playTone({ type: 'sawtooth', freq: 240, endFreq: 110, duration: 0.24, gain: 0.07 });
     return;
   }
-  playTone(587.33, 0.18, 'sine', 0.16, 880);
-  playTone(880, 0.22, 'triangle', 0.14, null, 0.06);
-}
-
-export function playShopBuy() {
-  playTone(698.46, 0.11, 'sine', 0.15, 1046.5);
-  playTone(1046.5, 0.15, 'triangle', 0.12, null, 0.05);
-}
-
-export function playBossWarn() {
-  playTone(92, 0.45, 'sawtooth', 0.22, 54);
-  playTone(138, 0.4, 'triangle', 0.15, 82, 0.08);
-  playTone(92, 0.55, 'sawtooth', 0.22, 48, 0.3);
-  vibrate([32, 48, 48]);
+  playTone({ type: 'triangle', freq: 440, duration: 0.09, gain: 0.065 });
+  playTone({ type: 'sine', freq: 660, duration: 0.14, gain: 0.065, delay: 0.07 });
 }
 
 export function playVictory() {
-  [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((n, i) => {
-    playTone(n, 0.34, 'triangle', 0.17, null, i * 0.07);
+  [523, 659, 784, 1046].forEach((f, i) => {
+    playTone({ type: 'triangle', freq: f, duration: 0.16, gain: 0.075, delay: i * 0.08 });
   });
 }
 
 export function playDefeat() {
-  [330, 261.63, 196, 130.81].forEach((n, i) => {
-    playTone(n, 0.3, 'sawtooth', 0.14, n * 0.9, i * 0.09);
+  [290, 230, 175, 118].forEach((f, i) => {
+    playTone({ type: 'sawtooth', freq: f, endFreq: f * 0.85, duration: 0.18, gain: 0.06, delay: i * 0.11 });
   });
 }
 
-export function playBattleSfx(name) {
-  if (name === 'dash') playDash();
-  else if (name === 'bounce') playBounce();
-  else if (name === 'collision') playCollision();
-  else if (name === 'explosion') playExplosion();
-  else if (name === 'hit') playEnemyHit();
-  else if (name === 'guard') playGuard();
-  else if (name === 'perfect') playPerfect();
-  else if (name === 'player-hit') playPlayerHit();
-  else if (name === 'boss-warn') playBossWarn();
-  else if (name === 'victory') playVictory();
-  else if (name === 'defeat') playDefeat();
+export function playBattleSfx(entry) {
+  const { name, combo } = parseBattleSoundEvent(entry);
+  const pitch = getComboPitchRatio(combo);
+
+  if (name === 'dash') {
+    playTone({ type: 'sawtooth', freq: 190, endFreq: 460, duration: 0.11, gain: 0.055 });
+    playNoiseBurst({ duration: 0.08, gain: 0.04, cutoff: 1400 });
+  } else if (name === 'hit') {
+    const lift = 1 + Math.min(combo, 5) * 0.08;
+    playTone({ type: 'square', freq: 220 * lift, endFreq: 80, duration: 0.085, gain: 0.07 });
+    playNoiseBurst({ duration: 0.05, gain: 0.05, cutoff: 1200 });
+    if (combo >= 1) {
+      playTone({ type: 'triangle', freq: 440 * pitch, endFreq: 660 * pitch, duration: 0.09, gain: 0.055 });
+    }
+  } else if (name === 'bounce') {
+    playTone({ type: 'sine', freq: 480 * pitch, endFreq: 760 * pitch, duration: 0.095, gain: 0.07 });
+    if (combo >= 1) {
+      playTone({ type: 'triangle', freq: 720 * pitch, endFreq: 960 * pitch, duration: 0.1, gain: 0.045, delay: 0.02 });
+    }
+  } else if (name === 'collision') {
+    playTone({ type: 'triangle', freq: 290 * pitch, endFreq: 115, duration: 0.11, gain: 0.08 });
+    playTone({ type: 'sine', freq: 523 * pitch, endFreq: 659 * pitch, duration: 0.11, gain: 0.055, delay: 0.015 });
+    playNoiseBurst({ duration: 0.075, gain: 0.055, cutoff: 850 });
+  } else if (name === 'explosion') {
+    playNoiseBurst({ duration: 0.28, gain: 0.11, cutoff: 520 });
+    playTone({ type: 'sawtooth', freq: 130, endFreq: 42, duration: 0.28, gain: 0.09 });
+  } else if (name === 'perfect') {
+    playTone({ type: 'sine', freq: 660, duration: 0.08, gain: 0.08 });
+    playTone({ type: 'triangle', freq: 990, duration: 0.14, gain: 0.085, delay: 0.05 });
+    playTone({ type: 'sine', freq: 1320, duration: 0.18, gain: 0.07, delay: 0.1 });
+  } else if (name === 'guard') {
+    playTone({ type: 'triangle', freq: 310, endFreq: 480, duration: 0.11, gain: 0.065 });
+  } else if (name === 'player-hit') {
+    playTone({ type: 'sawtooth', freq: 165, endFreq: 68, duration: 0.16, gain: 0.085 });
+    playNoiseBurst({ duration: 0.1, gain: 0.065, cutoff: 600 });
+  } else if (name === 'boss-warn') {
+    playTone({ type: 'sawtooth', freq: 140, endFreq: 110, duration: 0.25, gain: 0.07 });
+    playTone({ type: 'sawtooth', freq: 140, endFreq: 105, duration: 0.28, gain: 0.075, delay: 0.28 });
+  } else if (name === 'victory') {
+    playVictory();
+  } else if (name === 'defeat') {
+    playDefeat();
+  }
 }

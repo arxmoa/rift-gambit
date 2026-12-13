@@ -9,6 +9,8 @@ const CODEX_KEY = 'rift_gambit_codex_v1';
 
 const DEFAULT_PREFS = Object.freeze({
   muted: false,
+  bgmMuted: false,
+  sfxMuted: false,
   timingAssist: true,
   aimMode: 'pull',
   ascension: 0,
@@ -71,8 +73,13 @@ export function loadPrefs() {
     const raw = store.getItem(PREFS_KEY);
     if (!raw) return { ...DEFAULT_PREFS };
     const parsed = JSON.parse(raw);
+    const legacyMuted = Boolean(parsed.muted);
+    const bgmMuted = parsed.bgmMuted !== undefined ? Boolean(parsed.bgmMuted) : legacyMuted;
+    const sfxMuted = parsed.sfxMuted !== undefined ? Boolean(parsed.sfxMuted) : legacyMuted;
     return {
-      muted: Boolean(parsed.muted),
+      muted: bgmMuted && sfxMuted,
+      bgmMuted,
+      sfxMuted,
       timingAssist: parsed.timingAssist !== false,
       aimMode: parsed.aimMode === 'push' ? 'push' : 'pull',
       ascension: clampAscension(parsed.ascension || 0),
@@ -88,7 +95,9 @@ export function savePrefs(prefs) {
   const store = getStorage();
   if (!store) return false;
   try {
-    store.setItem(PREFS_KEY, JSON.stringify({ ...DEFAULT_PREFS, ...prefs }));
+    const merged = { ...DEFAULT_PREFS, ...prefs };
+    merged.muted = Boolean(merged.bgmMuted) && Boolean(merged.sfxMuted);
+    store.setItem(PREFS_KEY, JSON.stringify(merged));
     return true;
   } catch {
     return false;
