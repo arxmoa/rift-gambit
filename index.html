@@ -14,13 +14,14 @@
   <link rel="stylesheet" href="./styles/origin.css">
   <link rel="stylesheet" href="./styles/battle.css">
   <link rel="stylesheet" href="./styles/map.css">
+  <link rel="stylesheet" href="./styles/codex.css">
 </head>
 <body>
   <main id="app-shell" class="app-shell">
     <div id="pwa-banner" class="pwa-banner" hidden></div>
 
     <section id="title-screen" class="panel">
-      <div class="eyebrow">SL-09 // TACTICAL KINETIC ROGUELITE</div>
+      <div class="eyebrow">v1.0 // TACTICAL KINETIC ROGUELITE</div>
       <h1 class="title-heading">RIFT<br><span>GAMBIT</span></h1>
       <p class="subtitle">턴제 덱빌딩 전술 × 물리 슬링샷 × 확률성 분기 크로니클</p>
 
@@ -43,9 +44,29 @@
       <div class="stack-actions">
         <button id="btn-new-run" class="btn btn-primary" type="button">새 런 시작</button>
         <button id="btn-resume-run" class="btn" type="button" hidden>진행 중인 런 이어하기</button>
+        <div class="title-tools-row">
+          <button id="btn-open-codex" class="btn" type="button">도감 (0%)</button>
+          <button id="btn-toggle-mute" class="btn" type="button">사운드: ON</button>
+          <button id="btn-share-seed" class="btn" type="button">시드 공유</button>
+        </div>
+        <div id="title-toast" class="toast-msg" hidden></div>
         <div id="resume-meta" class="resume-meta" hidden></div>
         <div id="meta-strip" class="meta-strip" hidden></div>
       </div>
+    </section>
+
+    <section id="codex-screen" class="panel codex-panel" hidden>
+      <div class="codex-header">
+        <div>
+          <div class="eyebrow">ARCHIVE // CODEX &amp; UNLOCKS</div>
+          <h2 class="node-title">크로니클 도감</h2>
+        </div>
+        <span id="codex-overall-pct" class="codex-pct-badge">수집률 0%</span>
+      </div>
+      <div id="codex-stats-grid" class="map-vitals-grid"></div>
+      <div id="codex-tabs" class="codex-tabs"></div>
+      <div id="codex-list" class="codex-list"></div>
+      <button id="btn-codex-close" class="btn btn-primary" type="button">타이틀로 돌아가기</button>
     </section>
 
     <section id="origin-screen" class="panel" hidden>

@@ -7,9 +7,11 @@ import {
   stepBattle,
   triggerTimingTap,
 } from '../battle/engine.js';
+import { drainSounds } from '../battle/fx.js';
 import { ARENA, clamp } from '../battle/physics.js';
 import { renderBattleCanvas } from '../battle/renderer.js';
 import { getCardById } from '../data/cards.js';
+import { playBattleSfx, playUiTap, unlockAudio } from '../platform/audio.js';
 
 const EXEC_LABELS = Object.freeze({
   slingshot: '슬링샷',
@@ -49,17 +51,12 @@ export function createBattleController(els, options) {
   let aimMode = options.initialAimMode === 'push' ? 'push' : 'pull';
   let timingAssist = options.initialTimingAssist !== false;
 
-  const aim = {
-    active: false,
-    pointerId: null,
-    startX: 0,
-    startY: 0,
-    currX: 0,
-    currY: 0,
-    dx: 0,
-    dy: 0,
-    power: 0,
-  };
+  const aim = { active: false, pointerId: null, startX: 0, startY: 0, currX: 0, currY: 0, dx: 0, dy: 0, power: 0 };
+
+  function flushSfx() {
+    if (!state) return;
+    for (const s of drainSounds(state)) playBattleSfx(s);
+  }
 
   function resizeCanvas() {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -125,7 +122,12 @@ export function createBattleController(els, options) {
       btn.appendChild(descEl);
 
       btn.addEventListener('click', () => {
-        if (state && selectHandCard(state, inst.uid)) syncHud();
+        unlockAudio();
+        if (state && selectHandCard(state, inst.uid)) {
+          if (def.exec !== 'instant') playUiTap();
+          flushSfx();
+          syncHud();
+        }
       });
       els.hand.appendChild(btn);
     }
@@ -196,6 +198,7 @@ export function createBattleController(els, options) {
     const prevPhase = state.phase;
     const prevHandLen = state.deck.hand.length;
     stepBattle(state, dt);
+    flushSfx();
     if (state.phase !== prevPhase || state.deck.hand.length !== prevHandLen) syncHud();
 
     renderBattleCanvas(ctx, state, aim, elapsed);
@@ -203,10 +206,12 @@ export function createBattleController(els, options) {
   }
 
   els.canvas.addEventListener('pointerdown', (e) => {
+    unlockAudio();
     if (!state) return;
     if (state.timing && !state.timing.resolved) {
       e.preventDefault();
       triggerTimingTap(state);
+      flushSfx();
       syncHud();
       return;
     }
@@ -240,21 +245,23 @@ export function createBattleController(els, options) {
     aim.currX = pt.x;
     aim.currY = pt.y;
     updateAimVector();
-    if (state && executeSelectedAimAction(state, aim.dx, aim.dy, aim.power)) syncHud();
+    if (state && executeSelectedAimAction(state, aim.dx, aim.dy, aim.power)) {
+      flushSfx();
+      syncHud();
+    }
     aim.active = false;
     aim.pointerId = null;
   }
 
   els.canvas.addEventListener('pointerup', finishAim);
-  els.canvas.addEventListener('pointercancel', () => {
-    aim.active = false;
-    aim.pointerId = null;
-  });
+  els.canvas.addEventListener('pointercancel', () => { aim.active = false; aim.pointerId = null; });
 
   window.addEventListener('keydown', (e) => {
     if (e.code === 'Space' && state && state.timing && !state.timing.resolved) {
       e.preventDefault();
+      unlockAudio();
       triggerTimingTap(state);
+      flushSfx();
       syncHud();
     }
   });
@@ -263,17 +270,23 @@ export function createBattleController(els, options) {
     timingAssist = !timingAssist;
     if (state) state.timingAssist = timingAssist;
     if (typeof options.onTimingAssistChange === 'function') options.onTimingAssistChange(timingAssist);
+    playUiTap();
     syncHud();
   });
 
   els.btnAimMode.addEventListener('click', () => {
     aimMode = aimMode === 'pull' ? 'push' : 'pull';
     if (typeof options.onAimModeChange === 'function') options.onAimModeChange(aimMode);
+    playUiTap();
     syncHud();
   });
 
   els.btnEndTurn.addEventListener('click', () => {
-    if (state && resolveEnemyTurn(state)) syncHud();
+    unlockAudio();
+    if (state && resolveEnemyTurn(state)) {
+      flushSfx();
+      syncHud();
+    }
   });
 
   els.btnContinue.addEventListener('click', () => {
@@ -290,16 +303,14 @@ export function createBattleController(els, options) {
     aim.active = false;
     els.screen.hidden = false;
     resizeCanvas();
+    flushSfx();
     syncHud();
     lastTs = performance.now();
     rafId = requestAnimationFrame(frame);
   }
 
   function stop() {
-    if (rafId !== null) {
-      cancelAnimationFrame(rafId);
-      rafId = null;
-    }
+    if (rafId !== null) { cancelAnimationFrame(rafId); rafId = null; }
     aim.active = false;
     state = null;
     els.screen.hidden = true;

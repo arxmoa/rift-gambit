@@ -153,11 +153,7 @@ export function renderOutcomeView(els, run, handlers) {
   els.subtitle.textContent = `SEED ${run.seed} · ${ch ? ch.name : '-'} (${run.pilot.originGrade || '-'}급) · ${ending.subtitle}`;
 
   els.body.innerHTML = '';
-  const banner = makeEl(
-    'div',
-    `outcome-banner ${win ? 'is-victory' : 'is-defeat'}`,
-    ending.epilogue
-  );
+  const banner = makeEl('div', `outcome-banner ${win ? 'is-victory' : 'is-defeat'}`, ending.epilogue);
   els.body.appendChild(banner);
 
   if (profile.storyArcFlags.length > 0) {
@@ -188,6 +184,10 @@ export function renderOutcomeView(els, run, handlers) {
   }
   els.body.appendChild(grid);
 
+  const shareToast = makeEl('div', 'toast-msg', '');
+  shareToast.hidden = true;
+  els.body.appendChild(shareToast);
+
   els.actions.innerHTML = '';
   if (win && typeof handlers.onEnterEndless === 'function') {
     const endlessBtn = makeEl('button', 'btn btn-primary', '무한 심연 돌입 (SECTOR 4 · DEPTH 1 → ∞)');
@@ -195,6 +195,31 @@ export function renderOutcomeView(els, run, handlers) {
     endlessBtn.addEventListener('click', () => handlers.onEnterEndless());
     els.actions.appendChild(endlessBtn);
   }
+
+  const shareRow = makeEl('div', 'share-row');
+  const posterBtn = makeEl('button', 'btn', '결과 포스터 PNG');
+  posterBtn.type = 'button';
+  posterBtn.addEventListener('click', async () => {
+    if (typeof handlers.onSharePoster !== 'function') return;
+    const msg = await handlers.onSharePoster(run, ending);
+    if (msg) {
+      shareToast.textContent = msg;
+      shareToast.hidden = false;
+    }
+  });
+  const seedBtn = makeEl('button', 'btn', '?seed= 링크 복사');
+  seedBtn.type = 'button';
+  seedBtn.addEventListener('click', async () => {
+    if (typeof handlers.onCopySeed !== 'function') return;
+    const msg = await handlers.onCopySeed(run);
+    if (msg) {
+      shareToast.textContent = msg;
+      shareToast.hidden = false;
+    }
+  });
+  shareRow.appendChild(posterBtn);
+  shareRow.appendChild(seedBtn);
+  els.actions.appendChild(shareRow);
 
   const retryBtn = makeEl('button', win ? 'btn' : 'btn btn-primary', '새 시드로 다시 출격');
   retryBtn.type = 'button';
